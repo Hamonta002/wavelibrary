@@ -210,13 +210,21 @@ export function LibraryDrawer() {
                       key={track.id}
                       className="flex items-center gap-3 rounded-xl border border-border bg-card p-2.5"
                     >
-                      <img
-                        src={track.coverUrl}
-                        alt=""
-                        width={44}
-                        height={44}
-                        className="size-11 shrink-0 rounded-lg object-cover"
-                      />
+                      <Link
+                        to="/music/$slug"
+                        params={{ slug: track.slug }}
+                        onClick={() => setDrawerOpen(false)}
+                        aria-label={`View ${track.title}`}
+                        className="shrink-0 overflow-hidden rounded-lg"
+                      >
+                        <img
+                          src={track.coverUrl}
+                          alt=""
+                          width={44}
+                          height={44}
+                          className="size-11 object-cover transition-transform hover:scale-105"
+                        />
+                      </Link>
                       <div className="min-w-0 flex-1">
                         <Link
                           to="/music/$slug"
@@ -379,13 +387,21 @@ export function LibraryDrawer() {
                                 key={track.id}
                                 className="flex items-center gap-2.5 rounded-lg px-1 py-1 text-xs hover:bg-secondary/50"
                               >
-                                <img
-                                  src={track.coverUrl}
-                                  alt=""
-                                  width={32}
-                                  height={32}
-                                  className="size-8 shrink-0 rounded object-cover"
-                                />
+                                <Link
+                                  to="/music/$slug"
+                                  params={{ slug: track.slug }}
+                                  onClick={() => setDrawerOpen(false)}
+                                  aria-label={`View ${track.title}`}
+                                  className="shrink-0 overflow-hidden rounded"
+                                >
+                                  <img
+                                    src={track.coverUrl}
+                                    alt=""
+                                    width={32}
+                                    height={32}
+                                    className="size-8 object-cover transition-transform hover:scale-105"
+                                  />
+                                </Link>
                                 <button
                                   type="button"
                                   onClick={() => play(track, plTracks)}
@@ -546,13 +562,21 @@ export function LibraryDrawer() {
                     key={track.id}
                     className="flex items-center gap-3 rounded-xl border border-border bg-card p-2.5"
                   >
-                    <img
-                      src={track.coverUrl}
-                      alt=""
-                      width={44}
-                      height={44}
-                      className="size-11 shrink-0 rounded-lg object-cover"
-                    />
+                    <Link
+                      to="/music/$slug"
+                      params={{ slug: track.slug }}
+                      onClick={() => setDrawerOpen(false)}
+                      aria-label={`View ${track.title}`}
+                      className="shrink-0 overflow-hidden rounded-lg"
+                    >
+                      <img
+                        src={track.coverUrl}
+                        alt=""
+                        width={44}
+                        height={44}
+                        className="size-11 object-cover transition-transform hover:scale-105"
+                      />
+                    </Link>
                     <div className="min-w-0 flex-1">
                       <Link
                         to="/music/$slug"

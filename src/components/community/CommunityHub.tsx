@@ -1870,11 +1870,19 @@ export function CommunityHub() {
 
                             {attachedTrack && (
                               <div className="mt-4 flex items-center gap-3 rounded-xl border border-border bg-background/60 p-3">
-                                <Cover
-                                  url={attachedTrack.coverUrl ?? null}
-                                  title={attachedTrack.title}
-                                  size="md"
-                                />
+                                <Link
+                                  to="/music/$slug"
+                                  params={{ slug: attachedTrack.slug }}
+                                  onClick={() => setCommunityOpen(false)}
+                                  aria-label={`View ${attachedTrack.title}`}
+                                  className="shrink-0 overflow-hidden rounded-lg transition-transform hover:scale-105"
+                                >
+                                  <Cover
+                                    url={attachedTrack.coverUrl ?? null}
+                                    title={attachedTrack.title}
+                                    size="md"
+                                  />
+                                </Link>
                                 <div className="min-w-0 flex-1">
                                   <Link
                                     to="/music/$slug"

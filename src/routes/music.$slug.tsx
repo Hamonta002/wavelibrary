@@ -197,12 +197,12 @@ function TrackPage() {
                       <Play className="size-4" aria-hidden="true" />
                     )}
                     {isLoadingThis
-                      ? "Loading preview…"
+                      ? "Loading…"
                       : active
-                        ? "Pause preview"
+                        ? "Pause"
                         : track.demoAudio
                           ? "Play demo audio"
-                          : "Play preview"}
+                          : "Play"}
                   </button>
                   {hasPreviewError && (
                     <p role="alert" className="text-xs text-destructive">

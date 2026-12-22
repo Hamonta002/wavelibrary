@@ -78,7 +78,7 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-8">
         <div onClick={closeOverlays} className="shrink-0">
           <Logo />
         </div>
@@ -122,7 +122,7 @@ export function Header() {
             )}
           </button>
         </nav>
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           {mode === "top" && <TopHeaderPlayer />}
           <button
             type="button"
@@ -137,7 +137,7 @@ export function Header() {
                 : `Open favorites and playlists (${favoriteList.length} favorites)`
             }
             title={`Favorites & playlists (${favoriteList.length})`}
-            className="relative grid size-10 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            className="relative grid size-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:size-10"
           >
             <Heart className="size-5" aria-hidden="true" />
             {unseenFavoriteCount > 0 && (
@@ -164,7 +164,7 @@ export function Header() {
                 ? "Offline mode · Open saved music"
                 : `Offline music, Drive & YouTube (${savedTracks.length} saved)`
             }
-            className="relative grid size-10 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            className="relative grid size-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:size-10"
           >
             {!isOnline ? (
               <WifiOff className="size-4 text-amber-300" aria-hidden="true" />
@@ -181,7 +181,7 @@ export function Header() {
             to="/music"
             onClick={closeOverlays}
             aria-label="Search music"
-            className="grid size-10 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            className="hidden size-10 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:grid"
           >
             <Search className="size-5" />
           </Link>
@@ -265,7 +265,7 @@ export function Header() {
 
           <button
             type="button"
-            className="grid size-10 place-items-center rounded-full text-foreground hover:bg-secondary lg:hidden"
+            className="grid size-9 place-items-center rounded-full text-foreground hover:bg-secondary sm:size-10 lg:hidden"
             aria-label={open ? "Close menu" : "Open menu"}
             aria-expanded={open}
             aria-controls="mobile-nav"
@@ -283,6 +283,19 @@ export function Header() {
           className="border-t border-border bg-background px-4 py-3 lg:hidden"
         >
           <ul className="grid gap-1">
+            <li className="sm:hidden">
+              <Link
+                to="/music"
+                onClick={() => {
+                  closeOverlays();
+                  setOpen(false);
+                }}
+                className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-base font-medium text-foreground hover:bg-secondary"
+              >
+                <Search className="size-4 text-primary" aria-hidden="true" />
+                Search music
+              </Link>
+            </li>
             {mainNav.map((item) => (
               <li key={item.label}>
                 <Link

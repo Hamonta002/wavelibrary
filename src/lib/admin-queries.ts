@@ -7,6 +7,7 @@ import {
   getAdminTrackById,
   getPendingSubmissionsCount,
   getProfile,
+  getStorageUsage,
 } from "./admin.functions";
 import { safeAdminFilters, type adminFiltersSchema } from "./admin-schema";
 
@@ -49,4 +50,11 @@ export const pendingSubmissionsCountQuery = () =>
     queryKey: ["admin", "pending-count"],
     queryFn: () => getPendingSubmissionsCount(),
     staleTime: 15_000,
+  });
+
+export const storageUsageQuery = () =>
+  queryOptions({
+    queryKey: ["admin", "storage-usage"],
+    queryFn: () => getStorageUsage(),
+    staleTime: 30_000,
   });

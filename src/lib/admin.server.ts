@@ -509,3 +509,77 @@ export async function saveAdminProfile(
 
   return { saved: true };
 }
+
+export interface BucketStorageStat {
+  bucket_id: string;
+  file_count: number;
+  size_bytes: number;
+}
+
+export async function getAdminStorageUsage(client: Client): Promise<{
+  available: boolean;
+  totalBytes: number;
+  totalFiles: number;
+  quotaBytes: number;
+  buckets: BucketStorageStat[];
+}> {
+  await assertAdmin(client);
+  const quotaBytes = 1024 * 1024 * 1024; // 1 GB Supabase Free plan reference
+
+  try {
+    const rpc = (
+      client as unknown as {
+        rpc: (fn: string) => Promise<{
+          data: Array<{
+            bucket_id?: string;
+            file_count?: number | string;
+            size_bytes?: number | string;
+          }> | null;
+          error: { code?: string; message?: string } | null;
+        }>;
+      }
+    ).rpc("admin_storage_usage");
+
+    const { data, error } = await rpc;
+    if (error) {
+      if (
+        error.code === "42883" ||
+        error.code === "PGRST202" ||
+        /could not find|does not exist|schema cache/i.test(error.message ?? "")
+      ) {
+        return {
+          available: false,
+          totalBytes: 0,
+          totalFiles: 0,
+          quotaBytes,
+          buckets: [],
+        };
+      }
+      throw new Error(error.message || "Could not load storage usage.");
+    }
+
+    const buckets: BucketStorageStat[] = (data ?? []).map((row) => ({
+      bucket_id: String(row.bucket_id ?? "unknown"),
+      file_count: Number(row.file_count) || 0,
+      size_bytes: Number(row.size_bytes) || 0,
+    }));
+    const totalBytes = buckets.reduce((sum, b) => sum + b.size_bytes, 0);
+    const totalFiles = buckets.reduce((sum, b) => sum + b.file_count, 0);
+
+    return {
+      available: true,
+      totalBytes,
+      totalFiles,
+      quotaBytes,
+      buckets,
+    };
+  } catch {
+    return {
+      available: false,
+      totalBytes: 0,
+      totalFiles: 0,
+      quotaBytes,
+      buckets: [],
+    };
+  }
+}

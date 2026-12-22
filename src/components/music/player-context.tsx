@@ -25,6 +25,55 @@ function isPlayerMode(value: unknown): value is PlayerMode {
   return value === "bar" || value === "top" || value === "floating";
 }
 
+function buildMediaArtwork(coverUrl: string | undefined, categorySlug: string | undefined): MediaImage[] {
+  if (typeof window === "undefined") return [];
+  let src: string | null = null;
+  if (coverUrl) {
+    try {
+      const resolved = new URL(coverUrl, window.location.origin);
+      if (resolved.protocol === "https:" || resolved.protocol === "http:" || resolved.protocol === "blob:") {
+        src = resolved.href;
+      }
+    } catch {
+      src = null;
+    }
+  }
+  if (!src) {
+    const safeSlug = categorySlug && /^[a-z0-9-]+$/.test(categorySlug) ? categorySlug : "ambient";
+    try {
+      src = new URL(`/images/covers/${safeSlug}.jpg`, window.location.origin).href;
+    } catch {
+      return [];
+    }
+  }
+
+  const base = src.split("?")[0]?.toLowerCase() ?? "";
+  const type = base.endsWith(".png")
+    ? "image/png"
+    : base.endsWith(".webp")
+      ? "image/webp"
+      : base.endsWith(".svg")
+        ? "image/svg+xml"
+        : "image/jpeg";
+
+  return [
+    { src, sizes: "96x96", type },
+    { src, sizes: "192x192", type },
+    { src, sizes: "512x512", type },
+  ];
+}
+
+function setMediaAction(
+  action: MediaSessionAction,
+  handler: MediaSessionActionHandler | null
+) {
+  try {
+    navigator.mediaSession.setActionHandler(action, handler);
+  } catch {
+    // Ignore unsupported actions on older mobile browsers.
+  }
+}
+
 interface PlayerState {
   current: Track | null;
   queue: Track[];
@@ -331,6 +380,161 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const index = current ? queue.findIndex((t) => t.id === current.id) : -1;
   const hasPrev = index > 0;
   const hasNext = index >= 0 && index < queue.length - 1;
+  const hasPrevRef = useRef(hasPrev);
+  hasPrevRef.current = hasPrev;
+  const stepRef = useRef(step);
+  stepRef.current = step;
+
+  // Register Media Session controls once so phone notification centers & lock screens
+  // display playback controls for online, offline, local, and Google Drive tracks.
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+
+    const actions: Array<[MediaSessionAction, MediaSessionActionHandler]> = [
+      [
+        "play",
+        () => {
+          const a = audioRef.current;
+          if (a && currentRef.current) void a.play().catch(() => setIsPlaying(false));
+        },
+      ],
+      ["pause", () => audioRef.current?.pause()],
+      [
+        "previoustrack",
+        () => {
+          const a = audioRef.current;
+          if (!a) return;
+          if (a.currentTime > 3 || !hasPrevRef.current) a.currentTime = 0;
+          else stepRef.current(-1);
+        },
+      ],
+      ["nexttrack", () => stepRef.current(1)],
+      [
+        "seekbackward",
+        (details) => {
+          const a = audioRef.current;
+          if (!a || !currentRef.current) return;
+          const offset = details.seekOffset ?? 10;
+          a.currentTime = Math.max(0, a.currentTime - offset);
+        },
+      ],
+      [
+        "seekforward",
+        (details) => {
+          const a = audioRef.current;
+          if (!a || !currentRef.current) return;
+          const offset = details.seekOffset ?? 10;
+          const max = Number.isFinite(a.duration) ? a.duration : a.currentTime + offset;
+          a.currentTime = Math.min(max, a.currentTime + offset);
+        },
+      ],
+      [
+        "seekto",
+        (details) => {
+          const a = audioRef.current;
+          if (!a || !currentRef.current || typeof details.seekTime !== "number") return;
+          const max = Number.isFinite(a.duration) ? a.duration : details.seekTime;
+          const nextTime = Math.max(0, Math.min(max, details.seekTime));
+          if (details.fastSeek && typeof a.fastSeek === "function") {
+            a.fastSeek(nextTime);
+          } else {
+            a.currentTime = nextTime;
+          }
+        },
+      ],
+      [
+        "stop",
+        () => {
+          const a = audioRef.current;
+          if (!a) return;
+          a.pause();
+          a.currentTime = 0;
+        },
+      ],
+    ];
+
+    for (const [action, handler] of actions) {
+      setMediaAction(action, handler);
+    }
+
+    return () => {
+      for (const [action] of actions) {
+        setMediaAction(action, null);
+      }
+    };
+  }, []);
+
+  // Keep notification center metadata (title, artist, album, cover artwork) synced.
+  useEffect(() => {
+    if (
+      typeof navigator === "undefined" ||
+      !("mediaSession" in navigator) ||
+      typeof MediaMetadata === "undefined"
+    ) {
+      return;
+    }
+
+    if (!current) {
+      navigator.mediaSession.metadata = null;
+      try {
+        navigator.mediaSession.playbackState = "none";
+      } catch {
+        // Ignore.
+      }
+      return;
+    }
+
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: current.title || "Untitled Track",
+        artist: current.artist || "WaveLibrary Artist",
+        album: current.genre ? `WaveLibrary · ${current.genre}` : "WaveLibrary",
+        artwork: buildMediaArtwork(current.coverUrl, current.categorySlug),
+      });
+    } catch {
+      // Ignore metadata errors on restricted browsers.
+    }
+  }, [current]);
+
+  // Keep notification center play/pause icon in sync.
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    try {
+      navigator.mediaSession.playbackState = !current
+        ? "none"
+        : isPlaying
+          ? "playing"
+          : "paused";
+    } catch {
+      // Ignore.
+    }
+  }, [current, isPlaying]);
+
+  // Keep notification center progress scrubber & duration synced.
+  useEffect(() => {
+    if (
+      typeof navigator === "undefined" ||
+      !("mediaSession" in navigator) ||
+      typeof navigator.mediaSession.setPositionState !== "function" ||
+      !current
+    ) {
+      return;
+    }
+    if (!Number.isFinite(duration) || duration <= 0) return;
+    const safePosition = Number.isFinite(progress)
+      ? Math.max(0, Math.min(duration, progress))
+      : 0;
+    const safeRate = Number.isFinite(playbackRate) && playbackRate > 0 ? playbackRate : 1;
+    try {
+      navigator.mediaSession.setPositionState({
+        duration,
+        playbackRate: safeRate,
+        position: safePosition,
+      });
+    } catch {
+      // Ignore invalid state errors on some mobile browsers.
+    }
+  }, [current, duration, progress, playbackRate]);
 
   const value = useMemo<PlayerState>(
     () => ({

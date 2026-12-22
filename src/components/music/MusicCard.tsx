@@ -27,17 +27,24 @@ export function MusicCard({
   return (
     <article className="group relative">
       <div className="relative aspect-square overflow-hidden rounded-2xl border border-border bg-muted shadow-card">
-        <img
-          src={track.coverUrl}
-          alt={`Cover art for ${track.title}`}
-          loading={priority ? "eager" : "lazy"}
-          width={512}
-          height={512}
-          className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
-        />
-        <div className="absolute inset-0 bg-linear-to-t from-background/80 via-transparent to-transparent opacity-70 transition-opacity group-hover:opacity-100" />
+        <Link
+          to="/music/$slug"
+          params={{ slug: track.slug }}
+          aria-label={`View ${track.title}`}
+          className="block size-full focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+        >
+          <img
+            src={track.coverUrl}
+            alt={`Cover art for ${track.title}`}
+            loading={priority ? "eager" : "lazy"}
+            width={512}
+            height={512}
+            className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-background/80 via-transparent to-transparent opacity-70 transition-opacity group-hover:opacity-100" />
+        </Link>
         {track.source === "ai" && (
-          <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-background/70 px-2.5 py-1 text-[11px] font-medium text-foreground backdrop-blur">
+          <span className="pointer-events-none absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-background/70 px-2.5 py-1 text-[11px] font-medium text-foreground backdrop-blur">
             <Sparkles className="size-3 text-accent" aria-hidden="true" /> AI-generated
           </span>
         )}
@@ -85,7 +92,10 @@ export function MusicCard({
           </>
         )}
         {active && (
-          <div className="absolute bottom-4 left-4 flex h-5 items-end gap-0.5" aria-hidden="true">
+          <div
+            className="pointer-events-none absolute bottom-4 left-4 flex h-5 items-end gap-0.5"
+            aria-hidden="true"
+          >
             {[0, 0.2, 0.4, 0.1].map((d) => (
               <span
                 key={d}

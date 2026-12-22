@@ -99,7 +99,10 @@ export function AddToPlaylistButton({
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-14 z-40 w-64 rounded-2xl border border-border bg-surface/95 p-3 shadow-card backdrop-blur-xl"
+          className={cn(
+            "fixed inset-x-4 bottom-24 z-50 max-h-[60vh] overflow-y-auto rounded-2xl border border-border bg-surface/95 p-3 shadow-card backdrop-blur-xl sm:absolute sm:inset-x-auto sm:bottom-auto sm:top-14 sm:max-h-none sm:w-64 sm:overflow-visible",
+            full ? "sm:left-0" : "sm:right-0"
+          )}
         >
           <p className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             Add to playlist

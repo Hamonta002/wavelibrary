@@ -67,7 +67,7 @@ export function TopHeaderPlayer() {
           className="pointer-events-none absolute inset-0 bg-linear-to-r from-background/75 via-background/45 to-background/75"
         />
 
-        <div className="relative flex items-center gap-0.5 px-1.5">
+        <div className="relative flex items-center gap-0.5 px-1 sm:px-1.5">
           <button
             type="button"
             onClick={prev}
@@ -83,7 +83,7 @@ export function TopHeaderPlayer() {
             onClick={() => toggle()}
             disabled={blocked || loading}
             aria-label={loading ? "Loading preview" : isPlaying ? "Pause" : "Play"}
-            className="grid size-8 place-items-center rounded-lg text-foreground transition-colors hover:bg-background/50 disabled:cursor-not-allowed disabled:opacity-40"
+            className="grid size-7 place-items-center rounded-lg text-foreground transition-colors hover:bg-background/50 disabled:cursor-not-allowed disabled:opacity-40 sm:size-8"
           >
             {loading ? (
               <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" />
@@ -111,7 +111,7 @@ export function TopHeaderPlayer() {
             onClick={() => setOpen((v) => !v)}
             aria-label="Player details and layout mode"
             aria-expanded={open}
-            className="grid size-7 place-items-center rounded-lg border-l border-border/60 pl-0.5 text-foreground/85 transition-colors hover:bg-background/50 hover:text-foreground"
+            className="grid size-6 place-items-center rounded-lg border-l border-border/60 pl-0.5 text-foreground/85 transition-colors hover:bg-background/50 hover:text-foreground sm:size-7"
           >
             <ChevronDown
               className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`}
@@ -122,16 +122,34 @@ export function TopHeaderPlayer() {
       </div>
 
       {open && (
-        <div className="absolute right-0 top-12 z-50 w-72 rounded-2xl border border-border bg-surface/95 p-4 shadow-card backdrop-blur-xl">
+        <div className="fixed inset-x-3 top-[4.25rem] z-50 rounded-2xl border border-border bg-surface/95 p-4 shadow-card backdrop-blur-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-72">
           <div className="flex items-center gap-3">
             {current ? (
-              <img
-                src={current.coverUrl}
-                alt=""
-                width={44}
-                height={44}
-                className="size-11 shrink-0 rounded-xl border border-border/60 object-cover"
-              />
+              current.id.startsWith("local-") || current.id.startsWith("gdrive-") ? (
+                <img
+                  src={current.coverUrl}
+                  alt=""
+                  width={44}
+                  height={44}
+                  className="size-11 shrink-0 rounded-xl border border-border/60 object-cover"
+                />
+              ) : (
+                <Link
+                  to="/music/$slug"
+                  params={{ slug: current.slug }}
+                  onClick={() => setOpen(false)}
+                  aria-label={`View ${current.title}`}
+                  className="shrink-0 overflow-hidden rounded-xl"
+                >
+                  <img
+                    src={current.coverUrl}
+                    alt=""
+                    width={44}
+                    height={44}
+                    className="size-11 border border-border/60 object-cover transition-transform hover:scale-105"
+                  />
+                </Link>
+              )
             ) : (
               <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-secondary text-muted-foreground">
                 <Music2 className="size-5" aria-hidden="true" />

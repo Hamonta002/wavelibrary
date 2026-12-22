@@ -1,16 +1,21 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import {
   ArrowUpRight,
   BarChart3,
   Download,
   FileAudio,
+  HardDrive,
   Headphones,
   Library,
   Radio,
+  RefreshCw,
   Sparkles,
+  Users,
 } from "lucide-react";
-import { overviewQuery } from "@/lib/admin-queries";
+import { overviewQuery, storageUsageQuery } from "@/lib/admin-queries";
+import { formatFileSize } from "@/lib/admin-upload";
+import { useLivePresenceStats } from "@/components/common/LivePresence";
 import {
   AdminError,
   AdminHeading,
@@ -35,6 +40,18 @@ export const Route = createFileRoute("/_authenticated/admin/")({
 
 function Page() {
   const { data } = useSuspenseQuery(overviewQuery());
+  const storageQuery = useQuery({
+    ...storageUsageQuery(),
+    refetchInterval: 60_000,
+  });
+  const live = useLivePresenceStats();
+  const storage = storageQuery.data;
+  const usedPct =
+    storage && storage.quotaBytes > 0
+      ? Math.min(100, Math.round((storage.totalBytes / storage.quotaBytes) * 1000) / 10)
+      : 0;
+  const storageBarClass =
+    usedPct >= 90 ? "bg-destructive" : usedPct >= 70 ? "bg-amber-400" : "bg-brand";
 
   const stats = [
     {
@@ -134,6 +151,192 @@ function Page() {
             </Link>
           );
         })}
+      </div>
+
+      <div className="my-6 grid gap-4 lg:grid-cols-2">
+        {/* Live online & listening card */}
+        <div className={adminCard}>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="font-display text-sm font-semibold text-foreground">Live activity</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Real-time visitors and active playback across WaveLibrary.
+              </p>
+            </div>
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+                live.connected
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                  : "border-border bg-secondary text-muted-foreground"
+              }`}
+            >
+              <span
+                className={`size-1.5 rounded-full ${
+                  live.connected ? "animate-pulse bg-emerald-400" : "bg-muted-foreground"
+                }`}
+                aria-hidden="true"
+              />
+              {live.connected ? "Live" : "Connecting…"}
+            </span>
+          </div>
+
+          <div className="mt-5 grid grid-cols-2 gap-3">
+            <div className="rounded-xl border border-border bg-background/60 p-4">
+              <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                <Users className="size-4 text-emerald-300" aria-hidden="true" />
+                Online now
+              </div>
+              <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground">
+                {live.onlineCount.toLocaleString("en-US")}
+              </p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">Active tabs</p>
+            </div>
+
+            <div className="rounded-xl border border-border bg-background/60 p-4">
+              <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                <Headphones className="size-4 text-sky-300" aria-hidden="true" />
+                Listening now
+              </div>
+              <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-foreground">
+                {live.listeningCount.toLocaleString("en-US")}
+              </p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">Playing audio</p>
+            </div>
+          </div>
+
+          {live.activeTracks.length > 0 ? (
+            <div className="mt-4 border-t border-border pt-3.5">
+              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Playing right now
+              </p>
+              <ul className="space-y-1.5">
+                {live.activeTracks.map((t) => (
+                  <li
+                    key={t.key}
+                    className="flex items-center justify-between gap-2 text-xs"
+                  >
+                    <span className="min-w-0 truncate text-foreground">
+                      {t.title}
+                      <span className="text-muted-foreground"> · {t.artist}</span>
+                    </span>
+                    <span className="shrink-0 rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-sky-300">
+                      {t.listeners} {t.listeners === 1 ? "listener" : "listeners"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <p className="mt-4 border-t border-border pt-3.5 text-xs text-muted-foreground">
+              {live.listeningCount > 0
+                ? "Active listeners are playing private/local audio."
+                : "No one is actively playing a track right now."}
+            </p>
+          )}
+        </div>
+
+        {/* Live Supabase storage usage card */}
+        <div className={adminCard}>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="flex items-center gap-2 font-display text-sm font-semibold text-foreground">
+                <HardDrive className="size-4 text-primary" aria-hidden="true" />
+                Storage usage
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Live file storage across all Supabase buckets.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void storageQuery.refetch()}
+              disabled={storageQuery.isFetching}
+              aria-label="Refresh storage usage"
+              className="grid size-8 place-items-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`size-3.5 ${storageQuery.isFetching ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
+
+          {storageQuery.isLoading ? (
+            <div className="mt-5 space-y-3">
+              <div className="h-8 w-40 animate-pulse rounded bg-muted" />
+              <div className="h-2.5 w-full animate-pulse rounded-full bg-muted" />
+              <div className="h-16 w-full animate-pulse rounded-xl bg-muted" />
+            </div>
+          ) : !storage || !storage.available ? (
+            <div className="mt-5 rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 text-xs leading-relaxed text-amber-200">
+              Run{" "}
+              <code className="font-mono">
+                supabase/migrations/20261222194000_admin_storage_usage.sql
+              </code>{" "}
+              in Supabase SQL Editor to enable live storage usage reporting.
+            </div>
+          ) : (
+            <>
+              <div className="mt-5 flex items-baseline justify-between gap-3">
+                <p className="font-display text-2xl font-semibold tabular-nums text-foreground">
+                  {formatFileSize(storage.totalBytes)}{" "}
+                  <span className="text-sm font-normal text-muted-foreground">
+                    / {formatFileSize(storage.quotaBytes)}
+                  </span>
+                </p>
+                <span className="text-xs font-medium tabular-nums text-muted-foreground">
+                  {usedPct}% · {storage.totalFiles.toLocaleString("en-US")}{" "}
+                  {storage.totalFiles === 1 ? "file" : "files"}
+                </span>
+              </div>
+
+              <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-secondary">
+                <div
+                  className={`h-full rounded-full transition-all ${storageBarClass}`}
+                  style={{ width: `${Math.max(storage.totalBytes > 0 ? 1 : 0, usedPct)}%` }}
+                />
+              </div>
+
+              {storage.buckets.length > 0 ? (
+                <ul className="mt-4 space-y-2 border-t border-border pt-3.5">
+                  {storage.buckets.map((bucket) => {
+                    const share =
+                      storage.totalBytes > 0
+                        ? Math.round((bucket.size_bytes / storage.totalBytes) * 100)
+                        : 0;
+                    return (
+                      <li key={bucket.bucket_id} className="space-y-1 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate font-mono text-[11px] text-foreground">
+                            {bucket.bucket_id}
+                          </span>
+                          <span className="shrink-0 tabular-nums text-muted-foreground">
+                            {bucket.file_count} {bucket.file_count === 1 ? "file" : "files"} ·{" "}
+                            {formatFileSize(bucket.size_bytes)}
+                          </span>
+                        </div>
+                        <div className="h-1 overflow-hidden rounded-full bg-secondary">
+                          <div
+                            className="h-full rounded-full bg-primary/70"
+                            style={{ width: `${share}%` }}
+                          />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="mt-4 border-t border-border pt-3.5 text-xs text-muted-foreground">
+                  No files stored yet.
+                </p>
+              )}
+
+              <p className="mt-3 text-[11px] text-muted-foreground">
+                Progress bar uses the 1 GB Supabase Free plan storage allowance as reference.
+              </p>
+            </>
+          )}
+        </div>
       </div>
 
       <div className="my-7 grid gap-4 lg:grid-cols-[1.3fr_1fr]">

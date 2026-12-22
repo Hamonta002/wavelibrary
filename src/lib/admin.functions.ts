@@ -71,6 +71,13 @@ export const getPendingSubmissionsCount = createServerFn({ method: "GET" })
     return getPendingAdminSubmissionsCount(context.supabase);
   });
 
+export const getStorageUsage = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { getAdminStorageUsage } = await import("./admin.server");
+    return getAdminStorageUsage(context.supabase);
+  });
+
 export const getProfile = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {

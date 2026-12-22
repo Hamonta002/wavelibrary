@@ -17,9 +17,9 @@ export function LogoMark({ className = "size-8" }: { className?: string }) {
 
 export function Logo() {
   return (
-    <Link to="/" className="flex items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-ring" aria-label="WaveLibrary home">
-      <LogoMark />
-      <span className="font-display text-lg font-semibold tracking-tight text-foreground">
+    <Link to="/" className="flex items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-ring sm:gap-2.5" aria-label="WaveLibrary home">
+      <LogoMark className="size-7 sm:size-8" />
+      <span className="whitespace-nowrap font-display text-base font-semibold tracking-tight text-foreground sm:text-lg">
         Wave<span className="text-brand">Library</span>
       </span>
     </Link>

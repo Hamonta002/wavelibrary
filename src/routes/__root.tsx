@@ -21,6 +21,7 @@ import { LibraryProvider } from "@/components/music/library-context";
 import { LibraryDrawer } from "@/components/music/LibraryDrawer";
 import { MusicianStudioDrawer } from "@/components/music/MusicianStudioDrawer";
 import { CommunityHub } from "@/components/community/CommunityHub";
+import { PresenceTracker } from "@/components/common/LivePresence";
 import { MusicPlayer } from "@/components/music/MusicPlayer";
 import { AuthProvider } from "@/components/auth/auth-context";
 
@@ -99,6 +100,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:description", content: "Discover, preview and download clearly licensed music, made by people and with AI." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "theme-color", content: "#0b0f1a" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "WaveLibrary" },
       
     ],
     links: [
@@ -107,6 +111,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Sora:wght@500;600;700&display=swap" },
@@ -160,6 +165,7 @@ function AppShell() {
       <LibraryDrawer />
       <MusicianStudioDrawer />
       <CommunityHub />
+      <PresenceTracker />
     </>
   );
 }

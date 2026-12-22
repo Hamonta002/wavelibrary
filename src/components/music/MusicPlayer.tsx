@@ -297,15 +297,34 @@ function FloatingMusicPlayer() {
       {/* Main content row */}
       <div className="flex items-center gap-3">
         {current ? (
-          <img
-            src={current.coverUrl}
-            alt=""
-            width={expanded ? 56 : 44}
-            height={expanded ? 56 : 44}
-            className={`shrink-0 rounded-xl border border-border/60 object-cover ${
-              expanded ? "size-14" : "size-11"
-            }`}
-          />
+          current.id.startsWith("local-") || current.id.startsWith("gdrive-") ? (
+            <img
+              src={current.coverUrl}
+              alt=""
+              width={expanded ? 56 : 44}
+              height={expanded ? 56 : 44}
+              className={`shrink-0 rounded-xl border border-border/60 object-cover ${
+                expanded ? "size-14" : "size-11"
+              }`}
+            />
+          ) : (
+            <Link
+              to="/music/$slug"
+              params={{ slug: current.slug }}
+              aria-label={`View ${current.title}`}
+              className="shrink-0 overflow-hidden rounded-xl"
+            >
+              <img
+                src={current.coverUrl}
+                alt=""
+                width={expanded ? 56 : 44}
+                height={expanded ? 56 : 44}
+                className={`border border-border/60 object-cover transition-transform hover:scale-105 ${
+                  expanded ? "size-14" : "size-11"
+                }`}
+              />
+            </Link>
+          )
         ) : (
           <div
             className={`grid shrink-0 place-items-center rounded-xl bg-secondary text-muted-foreground ${
@@ -501,13 +520,30 @@ export function MusicPlayer() {
       <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-6 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] lg:px-8">
         <div className="flex min-w-0 items-center gap-3">
           {current ? (
-            <img
-              src={current.coverUrl}
-              alt=""
-              width={48}
-              height={48}
-              className="size-12 shrink-0 rounded-lg object-cover"
-            />
+            current.id.startsWith("local-") || current.id.startsWith("gdrive-") ? (
+              <img
+                src={current.coverUrl}
+                alt=""
+                width={48}
+                height={48}
+                className="size-12 shrink-0 rounded-lg object-cover"
+              />
+            ) : (
+              <Link
+                to="/music/$slug"
+                params={{ slug: current.slug }}
+                aria-label={`View ${current.title}`}
+                className="shrink-0 overflow-hidden rounded-lg"
+              >
+                <img
+                  src={current.coverUrl}
+                  alt=""
+                  width={48}
+                  height={48}
+                  className="size-12 object-cover transition-transform hover:scale-105"
+                />
+              </Link>
+            )
           ) : (
             <div className="grid size-12 shrink-0 place-items-center rounded-lg bg-secondary text-muted-foreground">
               <Music2 className="size-5" aria-hidden="true" />

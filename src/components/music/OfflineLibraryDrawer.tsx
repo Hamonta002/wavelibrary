@@ -3,6 +3,8 @@ import {
   ExternalLink,
   FolderPlus,
   HardDrive,
+  Loader2,
+  Pause,
   Play,
   Trash2,
   WifiOff,
@@ -14,6 +16,7 @@ import { formatFileSize } from "@/lib/admin-upload";
 import { formatDuration } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useOffline } from "./offline-context";
+import { usePlayer } from "./player-context";
 
 const inputCls =
   "h-10 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-ring/40";
@@ -49,6 +52,7 @@ export function OfflineLibraryDrawer() {
     playGoogleDrive,
     playYouTube,
   } = useOffline();
+  const { current, isPlaying, loading, toggle } = usePlayer();
 
   const [driveUrl, setDriveUrl] = useState("");
   const [driveTitle, setDriveTitle] = useState("");
@@ -266,47 +270,66 @@ export function OfflineLibraryDrawer() {
                 </div>
               ) : (
                 <ul className="space-y-2">
-                  {savedTracks.map((meta) => (
-                    <li
-                      key={meta.id}
-                      className="flex items-center gap-3 rounded-xl border border-border bg-card p-2.5"
-                    >
-                      <img
-                        src={meta.track.coverUrl}
-                        alt=""
-                        width={44}
-                        height={44}
-                        className="size-11 shrink-0 rounded-lg object-cover"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-foreground">
-                          {meta.track.title}
-                        </p>
-                        <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                          {meta.track.artist} · {formatFileSize(meta.sizeBytes)}
-                          {meta.track.durationSec > 0
-                            ? ` · ${formatDuration(meta.track.durationSec)}`
-                            : ""}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => playOffline(meta)}
-                        aria-label={`Play ${meta.track.title} offline`}
-                        className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-primary-foreground"
+                  {savedTracks.map((meta) => {
+                    const isActive = current?.id === meta.id;
+                    const isThisPlaying = isActive && isPlaying;
+                    const isThisLoading = isActive && loading;
+                    return (
+                      <li
+                        key={meta.id}
+                        className={cn(
+                          "flex items-center gap-3 rounded-xl border bg-card p-2.5 transition-colors",
+                          isActive ? "border-primary/40 bg-primary/5" : "border-border"
+                        )}
                       >
-                        <Play className="size-3.5 translate-x-px" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void removeOffline(meta.id)}
-                        aria-label={`Remove ${meta.track.title} from offline`}
-                        className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
-                      >
-                        <Trash2 className="size-3.5" aria-hidden="true" />
-                      </button>
-                    </li>
-                  ))}
+                        <img
+                          src={meta.track.coverUrl}
+                          alt=""
+                          width={44}
+                          height={44}
+                          className="size-11 shrink-0 rounded-lg object-cover"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-foreground">
+                            {meta.track.title}
+                          </p>
+                          <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                            {meta.track.artist} · {formatFileSize(meta.sizeBytes)}
+                            {meta.track.durationSec > 0
+                              ? ` · ${formatDuration(meta.track.durationSec)}`
+                              : ""}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => (isActive ? toggle() : playOffline(meta))}
+                          aria-pressed={isThisPlaying}
+                          aria-label={
+                            isThisPlaying
+                              ? `Pause ${meta.track.title}`
+                              : `Play ${meta.track.title} offline`
+                          }
+                          className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-primary-foreground transition-transform hover:scale-105"
+                        >
+                          {isThisLoading ? (
+                            <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                          ) : isThisPlaying ? (
+                            <Pause className="size-3.5" aria-hidden="true" />
+                          ) : (
+                            <Play className="size-3.5 translate-x-px" aria-hidden="true" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void removeOffline(meta.id)}
+                          aria-label={`Remove ${meta.track.title} from offline`}
+                          className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
+                        >
+                          <Trash2 className="size-3.5" aria-hidden="true" />
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
@@ -371,10 +394,16 @@ export function OfflineLibraryDrawer() {
                 <ul className="space-y-2">
                   {gdriveItems.map((item) => {
                     const cached = savedIds.has(item.id);
+                    const isActive = current?.id === item.id;
+                    const isThisPlaying = isActive && isPlaying;
+                    const isThisLoading = isActive && loading;
                     return (
                       <li
                         key={item.id}
-                        className="flex items-center gap-3 rounded-xl border border-border bg-card p-3"
+                        className={cn(
+                          "flex items-center gap-3 rounded-xl border bg-card p-3 transition-colors",
+                          isActive ? "border-primary/40 bg-primary/5" : "border-border"
+                        )}
                       >
                         <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
                           <HardDrive className="size-4" aria-hidden="true" />
@@ -389,11 +418,18 @@ export function OfflineLibraryDrawer() {
                         </div>
                         <button
                           type="button"
-                          onClick={() => playGoogleDrive(item)}
-                          aria-label={`Play ${item.title}`}
-                          className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-primary-foreground"
+                          onClick={() => (isActive ? toggle() : playGoogleDrive(item))}
+                          aria-pressed={isThisPlaying}
+                          aria-label={isThisPlaying ? `Pause ${item.title}` : `Play ${item.title}`}
+                          className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-primary-foreground transition-transform hover:scale-105"
                         >
-                          <Play className="size-3.5 translate-x-px" aria-hidden="true" />
+                          {isThisLoading ? (
+                            <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                          ) : isThisPlaying ? (
+                            <Pause className="size-3.5" aria-hidden="true" />
+                          ) : (
+                            <Play className="size-3.5 translate-x-px" aria-hidden="true" />
+                          )}
                         </button>
                         <a
                           href={item.sourceUrl}
