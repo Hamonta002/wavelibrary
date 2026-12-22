@@ -15,7 +15,6 @@ import {
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { formatFileSize } from "@/lib/admin-upload";
 import { formatDuration } from "@/lib/format";
-import { youtubeEmbedUrl } from "@/lib/offline-storage";
 import { cn } from "@/lib/utils";
 import { useOffline } from "./offline-context";
 import { usePlayer } from "./player-context";
@@ -462,37 +461,27 @@ export function OfflineLibraryDrawer() {
           {drawerTab === "youtube" && (
             <div className="space-y-4">
               {activeYouTube && (
-                <div className="overflow-hidden rounded-2xl border border-border bg-card">
-                  <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2 text-xs">
-                    <div className="flex min-w-0 items-center gap-2">
-                      {(activeYouTube.isPlaylist || activeYouTube.queueVideoIds) && (
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-medium text-primary">
-                          <ListMusic className="size-3" aria-hidden="true" />
-                          Playlist
-                        </span>
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-xs">
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-1.5 font-semibold text-primary">
+                      {(activeYouTube.isPlaylist || activeYouTube.queueVideoIds) ? (
+                        <ListMusic className="size-3.5 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <Youtube className="size-3.5 shrink-0" aria-hidden="true" />
                       )}
-                      <span className="truncate font-medium text-foreground">
-                        {activeYouTube.title}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setActiveYouTube(null)}
-                      aria-label="Close YouTube player"
-                      className="shrink-0 text-muted-foreground hover:text-foreground"
-                    >
-                      <X className="size-3.5" aria-hidden="true" />
-                    </button>
+                      Playing in floating player
+                    </p>
+                    <p className="mt-0.5 truncate text-muted-foreground">
+                      {activeYouTube.title} — stays active even after closing this drawer.
+                    </p>
                   </div>
-                  <div className="aspect-video w-full bg-black">
-                    <iframe
-                      title={activeYouTube.title}
-                      src={youtubeEmbedUrl(activeYouTube)}
-                      allow="autoplay; encrypted-media; picture-in-picture"
-                      allowFullScreen
-                      className="size-full border-0"
-                    />
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveYouTube(null)}
+                    className="shrink-0 rounded-full border border-border bg-background px-3 py-1 text-[11px] font-medium text-foreground hover:bg-secondary"
+                  >
+                    Stop
+                  </button>
                 </div>
               )}
 

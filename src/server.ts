@@ -5,6 +5,7 @@ import { renderErrorPage } from "./lib/error-page";
 import {
   handleR2AudioRequest,
   handleR2UploadRequest,
+  resolveRequestWorkerEnv,
   setWorkerEnv,
 } from "./lib/r2.server";
 
@@ -55,17 +56,18 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
-      setWorkerEnv(env);
+      const workerEnv = resolveRequestWorkerEnv(request, env);
+      setWorkerEnv(workerEnv);
       const url = new URL(request.url);
       if (url.pathname === "/api/audio") {
-        return await handleR2AudioRequest(request, env);
+        return await handleR2AudioRequest(request, workerEnv);
       }
       if (url.pathname === "/api/r2-upload") {
-        return await handleR2UploadRequest(request, env);
+        return await handleR2UploadRequest(request, workerEnv);
       }
 
       const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
+      const response = await handler.fetch(request, workerEnv, ctx);
       return await normalizeCatastrophicSsrResponse(response);
     } catch (error) {
       console.error(error);

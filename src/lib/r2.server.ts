@@ -52,9 +52,28 @@ export function setWorkerEnv(env: unknown): void {
 }
 
 function getWorkerEnv(override?: unknown): WorkerEnv | undefined {
-  if (override && typeof override === "object") return override as WorkerEnv;
-  const saved = (globalThis as Record<string, unknown>)[WORKER_ENV_SLOT];
-  return saved && typeof saved === "object" ? (saved as WorkerEnv) : undefined;
+  if (override && typeof override === "object") {
+    const obj = override as WorkerEnv;
+    if (Object.keys(obj).length > 0) return obj;
+  }
+  const g = globalThis as Record<string, unknown>;
+  const nitroEnv = g["__env__"];
+  if (nitroEnv && typeof nitroEnv === "object") return nitroEnv as WorkerEnv;
+  const saved = g[WORKER_ENV_SLOT];
+  if (saved && typeof saved === "object") return saved as WorkerEnv;
+  return undefined;
+}
+
+/**
+ * Resolves Cloudflare Worker bindings across both direct Worker fetch(req, env, ctx)
+ * and Nitro's cloudflare-module wrapper (which sets `globalThis.__env__` and `req.runtime.cloudflare.env`).
+ */
+export function resolveRequestWorkerEnv(request: Request, envOverride?: unknown): unknown {
+  if (envOverride && typeof envOverride === "object") return envOverride;
+  const cfEnv = (request as unknown as { runtime?: { cloudflare?: { env?: unknown } } })?.runtime
+    ?.cloudflare?.env;
+  if (cfEnv && typeof cfEnv === "object") return cfEnv;
+  return getWorkerEnv();
 }
 
 function isR2BucketLike(value: unknown): value is R2BucketLike {

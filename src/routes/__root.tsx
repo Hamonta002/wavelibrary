@@ -17,6 +17,7 @@ import { Footer } from "@/components/layout/Footer";
 import { PlayerProvider, usePlayer } from "@/components/music/player-context";
 import { OfflineProvider } from "@/components/music/offline-context";
 import { OfflineLibraryDrawer } from "@/components/music/OfflineLibraryDrawer";
+import { YouTubeMiniPlayer } from "@/components/music/YouTubeMiniPlayer";
 import { LibraryProvider } from "@/components/music/library-context";
 import { LibraryDrawer } from "@/components/music/LibraryDrawer";
 import { MusicianStudioDrawer } from "@/components/music/MusicianStudioDrawer";
@@ -161,6 +162,7 @@ function AppShell() {
         <Footer />
       </div>
       <MusicPlayer />
+      <YouTubeMiniPlayer />
       <OfflineLibraryDrawer />
       <LibraryDrawer />
       <MusicianStudioDrawer />
