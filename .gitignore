@@ -22,6 +22,9 @@ dist-ssr
 # Supabase CLI temp
 supabase/.temp/
 
+# One-time migration state
+scripts/.r2-migration-manifest.json
+
 # Wrangler / Cloudflare
 .wrangler/
 .dev.vars
