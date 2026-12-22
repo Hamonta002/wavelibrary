@@ -1,0 +1,11 @@
+{
+    "name": "wavelibrary",
+    "compatibility_date": "2026-12-22",
+    "compatibility_flags": [
+        "nodejs_compat"
+    ],
+    "vars": {
+        "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_Mm4aPoE8_nuEN0-h3O9ocg_2FSLRXh0",
+        "SUPABASE_URL": "https://vzwvrdvqridkbaeqtnwo.supabase.co"
+    }
+}
