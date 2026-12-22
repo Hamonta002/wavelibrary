@@ -15,11 +15,11 @@
 - [x] Real per-artist analytics table in Admin Analytics (no payment/revenue-sharing system).
 - [x] Client-side Web Audio API preview clip generator in Admin Track Editor.
 
-## Outside-Lovable Post-Launch Stack (Code & Migration Ready — Apply Manually)
+## Post-Launch Stack (Code & Migrations Ready)
 - [x] SQL migration written: `supabase/migrations/20261222140000_musician_accounts_submissions_library.sql` (tightens public `tracks` RLS to `rights_confirmed = true`, adds `musician` role, `submitted`/`rejected` statuses, `artist_profiles`, `user_favorites`, `user_playlists`, `user_playlist_tracks`, and Storage RLS).
 - [x] Musician Studio drawer (`MusicianStudioDrawer.tsx`): account signup/signin, public Artist Profile editor, track submission for admin review, submission status & review notes.
 - [x] Admin Submission Review & Approval queue (Pending Review / Rejected filters + Approve & Publish / Reject with notes dialogs in `/admin/tracks`).
 - [x] Server-side FFmpeg MP3 preview worker (`services/preview-worker/`) + admin-only Edge Function (`supabase/functions/trigger-preview-generation/`).
-- [x] Community Hub (`CommunityHub.tsx` + `supabase/migrations/20261222150000_community_hub.sql`): discussions (`Showcase`, `Track Requests`, `Tips & Tools`, `General`), attached playable tracks, threaded comments, likes, Creators directory with follows, and admin-only moderation/reports queue.
-- [ ] Apply migrations (`20261222140000` & `20261222150000`), re-run `supabase gen types typescript`, deploy Edge Functions, and deploy `services/preview-worker` to your container host.
+- [x] Community Hub (`CommunityHub.tsx` + `supabase/migrations/20261222150000_community_hub.sql`, `20261222153000_community_reactions_media.sql`, `20261222154500_fix_reply_and_single_reaction.sql`): discussions (`Showcase`, `Track Requests`, `Tips & Tools`, `General`), optional titles & unlimited post/comment text, photo uploads, attached playable tracks, threaded replies, 1-reaction-per-user emoji reactions, Creators directory with follows, auto-clearing unread badges, and admin-only moderation/reports queue.
+- [ ] Apply remaining migrations, re-run `supabase gen types typescript`, deploy Edge Functions, and deploy `services/preview-worker` to your container host.
 - [ ] Revenue sharing / payout ledger *(deferred per README guidance against unnecessary payment systems)*.

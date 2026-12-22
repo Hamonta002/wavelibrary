@@ -1,4 +1,4 @@
--- WaveLibrary post-launch migration (managed outside Lovable).
+-- WaveLibrary post-launch migration.
 -- Apply via: supabase db push
 -- Or paste into Supabase Dashboard -> SQL Editor.
 -- After applying, regenerate TypeScript types:

@@ -1,4 +1,4 @@
--- WaveLibrary Community Hub migration (managed outside Lovable).
+-- WaveLibrary Community Hub migration.
 -- Apply via: supabase db push
 -- Or paste into Supabase Dashboard -> SQL Editor.
 -- After applying, regenerate TypeScript types:

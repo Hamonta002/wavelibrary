@@ -1,4 +1,4 @@
--- WaveLibrary Community Hub upgrade migration (managed outside Lovable).
+-- WaveLibrary Community Hub upgrade migration.
 -- Run this in Supabase Dashboard -> SQL Editor if you already applied
 -- `20261222150000_community_hub.sql`.
 -- Adds: optional title, no fixed text length caps, photo uploads (`community-media` bucket),

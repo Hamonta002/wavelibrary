@@ -65,7 +65,7 @@ function publicClient(bearerToken?: string): SupabaseClient<Database> {
 
 /**
  * Resolves a storage-signing client ONLY after a visitor-level published + rights-confirmed read:
- * - Uses `supabaseAdmin` when SUPABASE_SERVICE_ROLE_KEY is configured (production / Lovable Cloud).
+ * - Uses `supabaseAdmin` when SUPABASE_SERVICE_ROLE_KEY is configured in server env.
  * - In local environments without SUPABASE_SERVICE_ROLE_KEY, allows a signed-in admin to sign
  *   with their own RLS-scoped JWT after confirming `is_admin()` (never grants extra access to visitors).
  */

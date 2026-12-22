@@ -1,4 +1,4 @@
--- WaveLibrary Community Hub fix migration (managed outside Lovable).
+-- WaveLibrary Community Hub fix migration.
 -- Run this in Supabase Dashboard -> SQL Editor.
 -- Fixes:
 --   1. Replies/likes failing with "You can only attach photos uploaded to your own folder"
