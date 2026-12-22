@@ -1,5 +1,7 @@
 # WaveLibrary
 
+**Live Site:** https://wavelibrary.hamontabiswas002.workers.dev/
+
 A dark-mode music discovery, streaming, download, and creator community platform built with React, TypeScript, TanStack Start, Tailwind CSS, and Supabase.
 
 WaveLibrary lets visitors browse, search, filter, preview, and download clearly licensed tracks (both human-composed and AI-labeled), while giving musicians a full submission studio and administrators a role-protected management and moderation dashboard.
