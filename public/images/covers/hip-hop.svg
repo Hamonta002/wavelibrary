@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Hip-hop category artwork">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0d1124"/>
+      <stop offset="55%" stop-color="#19163a"/>
+      <stop offset="100%" stop-color="#0a0c16"/>
+    </linearGradient>
+    <radialGradient id="glowA" cx="72%" cy="28%" r="45%">
+      <stop offset="0%" stop-color="#7c4dff" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#7c4dff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowB" cx="24%" cy="52%" r="42%">
+      <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#60a5fa"/>
+      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0.25"/>
+    </linearGradient>
+    <filter id="blur" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="20"/>
+    </filter>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <rect width="800" height="600" fill="url(#glowA)"/>
+  <rect width="800" height="600" fill="url(#glowB)"/>
+  <!-- City skyline bokeh -->
+  <g opacity="0.55" filter="url(#blur)">
+    <circle cx="140" cy="210" r="32" fill="#38bdf8"/>
+    <circle cx="290" cy="175" r="24" fill="#a78bfa"/>
+    <circle cx="520" cy="195" r="38" fill="#6366f1"/>
+    <circle cx="660" cy="255" r="28" fill="#c084fc"/>
+  </g>
+  <!-- Distant skyline silhouette -->
+  <path d="M0 390 L0 310 L55 310 L55 265 L110 265 L110 325 L165 325 L165 230 L215 230 L215 290 L260 290 L260 245 L330 245 L330 335 L390 335 L390 215 L445 215 L445 280 L500 280 L500 250 L565 250 L565 315 L620 315 L620 225 L680 225 L680 295 L745 295 L745 260 L800 260 L800 390 Z" fill="#0b0f1f" opacity="0.9"/>
+  <!-- Glowing boom-bap beat pads -->
+  <g opacity="0.88" transform="translate(155, 290)">
+    <rect x="0" y="0" width="90" height="44" rx="10" fill="url(#bar)" opacity="0.9"/>
+    <rect x="108" y="0" width="90" height="44" rx="10" fill="#1f294a" stroke="#60a5fa" stroke-opacity="0.45"/>
+    <rect x="216" y="0" width="90" height="44" rx="10" fill="url(#bar)" opacity="0.65"/>
+    <rect x="324" y="0" width="90" height="44" rx="10" fill="#1f294a" stroke="#a78bfa" stroke-opacity="0.5"/>
+    <rect x="432" y="0" width="90" height="44" rx="10" fill="url(#bar)" opacity="0.78"/>
+    <rect x="0" y="60" width="90" height="44" rx="10" fill="#1f294a" stroke="#a78bfa" stroke-opacity="0.4"/>
+    <rect x="108" y="60" width="90" height="44" rx="10" fill="url(#bar)" opacity="0.85"/>
+    <rect x="216" y="60" width="90" height="44" rx="10" fill="#1f294a" stroke="#60a5fa" stroke-opacity="0.4"/>
+    <rect x="324" y="60" width="90" height="44" rx="10" fill="url(#bar)" opacity="0.95"/>
+    <rect x="432" y="60" width="90" height="44" rx="10" fill="#1f294a" stroke="#60a5fa" stroke-opacity="0.35"/>
+  </g>
+  <rect width="800" height="600" fill="url(#bg)" opacity="0.22"/>
+</svg>

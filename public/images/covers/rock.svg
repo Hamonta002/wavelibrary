@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Rock category artwork">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f0c1d"/>
+      <stop offset="50%" stop-color="#1d1332"/>
+      <stop offset="100%" stop-color="#090a12"/>
+    </linearGradient>
+    <radialGradient id="spot1" cx="28%" cy="18%" r="52%">
+      <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#60a5fa" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="spot2" cx="76%" cy="32%" r="48%">
+      <stop offset="0%" stop-color="#c084fc" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#c084fc" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.2"/>
+      <stop offset="50%" stop-color="#a855f7" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#f472b6" stop-opacity="0.35"/>
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <rect width="800" height="600" fill="url(#spot1)"/>
+  <rect width="800" height="600" fill="url(#spot2)"/>
+  <!-- Stage light beams -->
+  <polygon points="180,0 260,0 440,600 40,600" fill="#60a5fa" opacity="0.1"/>
+  <polygon points="560,0 640,0 790,600 390,600" fill="#a855f7" opacity="0.12"/>
+  <!-- Electric guitar energy wave -->
+  <path d="M0 300 Q70 150 130 300 T260 300 T390 300 T520 300 T650 300 T800 300" stroke="url(#wave)" stroke-width="10" fill="none" filter="url(#glow)" opacity="0.8"/>
+  <path d="M0 300 Q70 150 130 300 T260 300 T390 300 T520 300 T650 300 T800 300" stroke="#e9d5ff" stroke-width="2.5" fill="none" opacity="0.9"/>
+  <!-- Guitar strings -->
+  <g stroke="#e2e8f0" stroke-opacity="0.28">
+    <line x1="0" y1="140" x2="800" y2="395" stroke-width="1"/>
+    <line x1="0" y1="158" x2="800" y2="413" stroke-width="1.3"/>
+    <line x1="0" y1="176" x2="800" y2="431" stroke-width="1.6"/>
+    <line x1="0" y1="194" x2="800" y2="449" stroke-width="2"/>
+    <line x1="0" y1="212" x2="800" y2="467" stroke-width="2.3"/>
+    <line x1="0" y1="230" x2="800" y2="485" stroke-width="2.6"/>
+  </g>
+</svg>

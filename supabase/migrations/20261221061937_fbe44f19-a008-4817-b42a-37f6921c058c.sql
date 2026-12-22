@@ -1,0 +1,4 @@
+CREATE POLICY "Admins read own avatar" ON storage.objects FOR SELECT TO authenticated USING (bucket_id='admin-avatars' AND (storage.foldername(name))[1]=(SELECT auth.uid())::text AND public.is_admin());
+CREATE POLICY "Admins upload own avatar" ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id='admin-avatars' AND (storage.foldername(name))[1]=(SELECT auth.uid())::text AND public.is_admin());
+CREATE POLICY "Admins update own avatar" ON storage.objects FOR UPDATE TO authenticated USING (bucket_id='admin-avatars' AND (storage.foldername(name))[1]=(SELECT auth.uid())::text AND public.is_admin()) WITH CHECK (bucket_id='admin-avatars' AND (storage.foldername(name))[1]=(SELECT auth.uid())::text AND public.is_admin());
+CREATE POLICY "Admins delete own avatar" ON storage.objects FOR DELETE TO authenticated USING (bucket_id='admin-avatars' AND (storage.foldername(name))[1]=(SELECT auth.uid())::text AND public.is_admin());

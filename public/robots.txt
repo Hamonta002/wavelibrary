@@ -1,0 +1,27 @@
+User-agent: Googlebot
+Allow: /
+Disallow: /admin
+Disallow: /reset-password
+
+User-agent: Bingbot
+Allow: /
+Disallow: /admin
+Disallow: /reset-password
+
+User-agent: Twitterbot
+Allow: /
+Disallow: /admin
+Disallow: /reset-password
+
+User-agent: facebookexternalhit
+Allow: /
+Disallow: /admin
+Disallow: /reset-password
+
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /reset-password
+
+# Update this URL to your final production domain before launch.
+Sitemap: /sitemap.xml
