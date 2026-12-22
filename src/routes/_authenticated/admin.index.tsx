@@ -334,6 +334,56 @@ function Page() {
               <p className="mt-3 text-[11px] text-muted-foreground">
                 Progress bar uses the 1 GB Supabase Free plan storage allowance as reference.
               </p>
+
+              {/* Cloudflare R2 Audio Bucket summary */}
+              <div className="mt-4 border-t border-border pt-3.5">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-foreground">
+                    Cloudflare R2 (audio files)
+                  </span>
+                  {storage.r2.configured ? (
+                    <span className="tabular-nums text-muted-foreground">
+                      {formatFileSize(storage.r2.totalBytes)} / {formatFileSize(storage.r2.quotaBytes)}
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-300">
+                      Not bound yet
+                    </span>
+                  )}
+                </div>
+                {storage.r2.configured ? (
+                  <>
+                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary">
+                      <div
+                        className="h-full rounded-full bg-emerald-400 transition-all"
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            Math.max(
+                              storage.r2.totalBytes > 0 ? 1 : 0,
+                              Math.round((storage.r2.totalBytes / storage.r2.quotaBytes) * 1000) /
+                                10
+                            )
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                    <p className="mt-1.5 text-[11px] text-muted-foreground">
+                      {storage.r2.totalFiles.toLocaleString("en-US")}{" "}
+                      {storage.r2.totalFiles === 1 ? "audio file" : "audio files"} · 10 GB free, $0 egress
+                      {!storage.r2.signingReady
+                        ? " · Set R2_SIGNING_SECRET in Workers secrets to enable uploads & playback."
+                        : ""}
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    Create R2 bucket <code className="font-mono">wavelibrary-audio</code>, bind it as{" "}
+                    <code className="font-mono">AUDIO_BUCKET</code>, and set{" "}
+                    <code className="font-mono">R2_SIGNING_SECRET</code> in Cloudflare Workers.
+                  </p>
+                )}
+              </div>
             </>
           )}
         </div>

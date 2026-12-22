@@ -67,6 +67,12 @@ Deno.serve(async (req) => {
   ) {
     return jsonResponse({ error: "Download file is not available for this track." }, 404);
   }
+  if (track.original_audio_path.startsWith("r2:")) {
+    return jsonResponse(
+      { code: "USE_WORKER_R2", error: "Download served via Cloudflare Worker R2." },
+      404
+    );
+  }
 
   const ext = track.original_audio_path.includes(".")
     ? track.original_audio_path.slice(track.original_audio_path.lastIndexOf("."))

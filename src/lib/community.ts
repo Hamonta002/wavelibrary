@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { deleteR2AudioFile } from "./admin-upload";
 import { slugify } from "./track-mapping";
 
 /**
@@ -320,7 +321,10 @@ export async function deleteOwnSubmission(
     { bucket: "track-downloads", path: track.original_audio_path },
   ];
   for (const item of removals) {
-    if (item.path && item.path.startsWith("submissions/")) {
+    if (!item.path) continue;
+    if (item.path.startsWith("r2:submissions/")) {
+      await deleteR2AudioFile(item.path);
+    } else if (item.path.startsWith("submissions/")) {
       await supabase.storage.from(item.bucket).remove([item.path]).catch(() => undefined);
     }
   }

@@ -209,3 +209,100 @@ export async function uploadTrackFileWithProgress({
   onProgress(100);
   return path;
 }
+
+/**
+ * Uploads an audio file to Cloudflare R2 via the Worker's authenticated `/api/r2-upload`
+ * endpoint (returns `"r2:<key>"`), falling back cleanly to a single Supabase Storage copy
+ * in `fallbackBucket` when R2 isn't bound yet (e.g. local Vite dev or before R2 setup).
+ */
+export async function uploadAudioFileWithProgress({
+  key,
+  file,
+  contentType,
+  label,
+  fallbackBucket = "track-downloads",
+  onProgress,
+}: {
+  key: string;
+  file: File;
+  contentType: string;
+  label: string;
+  fallbackBucket?: string;
+  onProgress: (percent: number) => void;
+}): Promise<string> {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const accessToken = sessionData.session?.access_token;
+
+  if (typeof XMLHttpRequest !== "undefined" && accessToken) {
+    onProgress(0);
+    const endpoint = `/api/r2-upload?key=${encodeURIComponent(key)}&contentType=${encodeURIComponent(contentType)}`;
+
+    const attempt = await new Promise<{ status: number; body: string }>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", endpoint, true);
+      xhr.setRequestHeader("Authorization", `Bearer ${accessToken}`);
+      xhr.setRequestHeader("Content-Type", contentType);
+
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && event.total > 0) {
+          onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)));
+        }
+      };
+
+      xhr.onload = () => resolve({ status: xhr.status, body: xhr.responseText ?? "" });
+      xhr.onerror = () =>
+        reject(new Error(`Network error while uploading ${label}. Check your connection.`));
+      xhr.onabort = () => reject(new Error(`Upload of ${label} was cancelled.`));
+      xhr.send(file);
+    });
+
+    if (attempt.status >= 200 && attempt.status < 300) {
+      let returnedPath = `r2:${key}`;
+      try {
+        const parsed = JSON.parse(attempt.body) as { path?: string };
+        if (parsed.path && typeof parsed.path === "string") returnedPath = parsed.path;
+      } catch {
+        // Default to r2:<key>
+      }
+      onProgress(100);
+      return returnedPath;
+    }
+
+    // Fall back to a single Supabase Storage copy only when R2 isn't bound/configured
+    // (or in local Vite dev where the Cloudflare Worker handler isn't running).
+    const isNotConfigured =
+      attempt.status === 503 ||
+      attempt.status === 404 ||
+      attempt.body.includes("R2_NOT_CONFIGURED");
+    if (!isNotConfigured) {
+      let message = "";
+      try {
+        const parsed = JSON.parse(attempt.body) as { error?: string };
+        if (parsed.error) message = parsed.error;
+      } catch {
+        message = attempt.body;
+      }
+      throw new Error(message || friendlyStorageError(attempt.status, attempt.body, label));
+    }
+  }
+
+  return uploadTrackFileWithProgress({
+    bucket: fallbackBucket,
+    path: key,
+    file,
+    contentType,
+    label,
+    onProgress,
+  });
+}
+
+export async function deleteR2AudioFile(r2Path: string): Promise<void> {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const accessToken = sessionData.session?.access_token;
+  if (!accessToken) return;
+  const key = r2Path.startsWith("r2:") ? r2Path.slice(3) : r2Path;
+  await fetch(`/api/r2-upload?key=${encodeURIComponent(key)}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${accessToken}` },
+  }).catch(() => undefined);
+}

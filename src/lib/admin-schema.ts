@@ -41,8 +41,9 @@ export const BASE_MOODS = [
 ] as const;
 
 export function isOwnedTrackStoragePath(trackId: string, path: string): boolean {
-  if (!path || path.includes("..")) return false;
-  const parts = path.split("/");
+  const normalized = path.startsWith("r2:") ? path.slice(3) : path;
+  if (!normalized || normalized.includes("..")) return false;
+  const parts = normalized.split("/");
   if (parts.length === 2 && parts[0] === trackId) return true;
   if (parts.length === 4 && parts[0] === "submissions" && parts[2] === trackId) return true;
   return false;

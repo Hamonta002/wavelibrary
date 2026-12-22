@@ -2,6 +2,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { mergeGenres, sanitizeSearch, type TrackSave, type adminListInput } from "./admin-schema";
+import {
+  getR2Bucket,
+  getR2BucketUsage,
+  isR2Path,
+  signR2AudioUrl,
+  stripR2Prefix,
+} from "./r2.server";
 
 type Client = SupabaseClient<Database>;
 
@@ -21,8 +28,9 @@ export async function assertAdmin(client: Client) {
 }
 
 function isOwnedTrackPath(trackId: string, path: string): boolean {
-  if (!path || path.includes("..")) return false;
-  const parts = path.split("/");
+  const normalized = stripR2Prefix(path);
+  if (!normalized || normalized.includes("..")) return false;
+  const parts = normalized.split("/");
   if (parts.length === 2 && parts[0] === trackId) return true;
   if (parts.length === 4 && parts[0] === "submissions" && parts[2] === trackId) return true;
   return false;
@@ -207,18 +215,43 @@ export async function getAdminTrack(client: Client, id: string) {
   if (!withCover) return null;
 
   // Short-lived preview link strictly for verified admins (never exposed publicly).
+  // Uses explicit preview clip when present; otherwise streams the single original audio file.
   let previewUrl: string | null = null;
-  if (data.preview_audio_path && isOwnedTrackPath(data.id, data.preview_audio_path)) {
-    const { data: signed, error: signError } = await client.storage
-      .from("track-previews")
-      .createSignedUrl(data.preview_audio_path, 3600);
-    if (!signError) previewUrl = signed.signedUrl;
+  const audioPath = data.preview_audio_path ?? data.original_audio_path;
+  if (audioPath && isOwnedTrackPath(data.id, audioPath)) {
+    if (isR2Path(audioPath)) {
+      previewUrl = await signR2AudioUrl({
+        key: stripR2Prefix(audioPath),
+        mode: "stream",
+        ttlSeconds: 3600,
+      });
+    } else {
+      const bucket = data.preview_audio_path ? "track-previews" : "track-downloads";
+      const { data: signed, error: signError } = await client.storage
+        .from(bucket)
+        .createSignedUrl(audioPath, 3600);
+      if (!signError) previewUrl = signed.signedUrl;
+    }
   }
 
   return { ...withCover, previewUrl };
 }
 
 async function verifyFile(client: Client, bucket: string, path: string) {
+  if (isR2Path(path)) {
+    const r2 = getR2Bucket();
+    if (!r2) {
+      throw new Error(
+        "Cloudflare R2 storage (AUDIO_BUCKET) is not configured on this server."
+      );
+    }
+    const head = await r2.head(stripR2Prefix(path));
+    if (!head) {
+      throw new Error("An uploaded R2 audio file could not be found. Upload it again before saving.");
+    }
+    return;
+  }
+
   const slashIndex = path.indexOf("/");
   const folder = path.slice(0, slashIndex);
   const name = path.slice(slashIndex + 1);
@@ -229,6 +262,26 @@ async function verifyFile(client: Client, bucket: string, path: string) {
   if (error || !data?.some((file) => file.name === name)) {
     throw new Error("An uploaded file could not be found. Upload it again before saving.");
   }
+}
+
+async function removeStoredFile(
+  client: Client,
+  bucket: string,
+  path: string
+): Promise<boolean> {
+  if (isR2Path(path)) {
+    const r2 = getR2Bucket();
+    if (!r2) return false;
+    try {
+      await r2.delete(stripR2Prefix(path));
+      return true;
+    } catch (err) {
+      console.error("[admin] could not delete R2 file", err);
+      return false;
+    }
+  }
+  const { error } = await client.storage.from(bucket).remove([path]);
+  return !error;
 }
 
 export async function saveAdminTrack(client: Client, input: TrackSave, userId: string) {
@@ -276,8 +329,8 @@ export async function saveAdminTrack(client: Client, input: TrackSave, userId: s
     for (const file of TRACK_FILE_BUCKETS) {
       const old = previous[file.key];
       if (old && old !== input[file.key] && isOwnedTrackPath(input.id, old)) {
-        const { error } = await client.storage.from(file.bucket).remove([old]);
-        if (error) {
+        const ok = await removeStoredFile(client, file.bucket, old);
+        if (!ok) {
           warning = "Track saved, but an old file could not be removed from storage.";
         }
       }
@@ -311,8 +364,8 @@ export async function deleteAdminTrack(client: Client, id: string) {
   for (const file of TRACK_FILE_BUCKETS) {
     const path = track[file.key];
     if (path && isOwnedTrackPath(id, path)) {
-      const { error: fileError } = await client.storage.from(file.bucket).remove([path]);
-      if (fileError) failedBuckets.push(file.bucket);
+      const ok = await removeStoredFile(client, file.bucket, path);
+      if (!ok) failedBuckets.push(isR2Path(path) ? "cloudflare-r2" : file.bucket);
     }
   }
 
@@ -522,9 +575,17 @@ export async function getAdminStorageUsage(client: Client): Promise<{
   totalFiles: number;
   quotaBytes: number;
   buckets: BucketStorageStat[];
+  r2: {
+    configured: boolean;
+    signingReady: boolean;
+    totalBytes: number;
+    totalFiles: number;
+    quotaBytes: number;
+  };
 }> {
   await assertAdmin(client);
   const quotaBytes = 1024 * 1024 * 1024; // 1 GB Supabase Free plan reference
+  const r2 = await getR2BucketUsage();
 
   try {
     const rpc = (
@@ -553,6 +614,7 @@ export async function getAdminStorageUsage(client: Client): Promise<{
           totalFiles: 0,
           quotaBytes,
           buckets: [],
+          r2,
         };
       }
       throw new Error(error.message || "Could not load storage usage.");
@@ -572,6 +634,7 @@ export async function getAdminStorageUsage(client: Client): Promise<{
       totalFiles,
       quotaBytes,
       buckets,
+      r2,
     };
   } catch {
     return {
@@ -580,6 +643,7 @@ export async function getAdminStorageUsage(client: Client): Promise<{
       totalFiles: 0,
       quotaBytes,
       buckets: [],
+      r2,
     };
   }
 }

@@ -19,8 +19,9 @@ export const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function isOwnedStoragePath(trackId: string, path: string): boolean {
-  if (!path || path.includes("..")) return false;
-  const parts = path.split("/");
+  const normalized = path.startsWith("r2:") ? path.slice(3) : path;
+  if (!normalized || normalized.includes("..")) return false;
+  const parts = normalized.split("/");
   // Admin uploads: <trackId>/<file>
   if (parts.length === 2 && parts[0] === trackId) return true;
   // Musician submissions: submissions/<userId>/<trackId>/<file>

@@ -34,6 +34,12 @@ export interface ExternalMediaItem {
   sourceUrl: string;
   externalId: string;
   addedAt: string;
+  /** True when this YouTube entry links a playlist (`list=...`). */
+  isPlaylist?: boolean;
+  /** Optional starting video ID when a playlist URL also included `v=...`. */
+  startVideoId?: string;
+  /** Transient video ID list used for "Play all saved videos" embeds. */
+  queueVideoIds?: string[];
 }
 
 /** Extracts an 11-character YouTube video ID from common YouTube URLs. */
@@ -63,6 +69,54 @@ export function parseYouTubeVideoId(input: string): string | null {
     return /^[a-zA-Z0-9_-]{11}$/.test(candidate) ? candidate : null;
   }
   return null;
+}
+
+/** Extracts a YouTube playlist ID from playlist URLs, watch+list URLs, or bare playlist IDs. */
+export function parseYouTubePlaylistId(input: string): string | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  // Bare playlist IDs (e.g. PL..., OLAK5uy_..., UU..., LL..., FL..., RD...)
+  if (/^(PL|OLAK5uy_|UU|LL|FL|RD)[a-zA-Z0-9_-]{8,110}$/.test(trimmed)) {
+    return trimmed;
+  }
+
+  let url: URL;
+  try {
+    url = new URL(trimmed.startsWith("http") ? trimmed : `https://${trimmed}`);
+  } catch {
+    return null;
+  }
+
+  const host = url.hostname.toLowerCase().replace(/^www\./, "").replace(/^m\./, "");
+  if (
+    host !== "youtube.com" &&
+    host !== "music.youtube.com" &&
+    host !== "youtube-nocookie.com" &&
+    host !== "youtu.be"
+  ) {
+    return null;
+  }
+
+  const listParam = url.searchParams.get("list")?.trim() ?? "";
+  return /^[a-zA-Z0-9_-]{10,120}$/.test(listParam) ? listParam : null;
+}
+
+/** Builds an official privacy-enhanced YouTube embed URL for a video, playlist, or queue. */
+export function youtubeEmbedUrl(item: ExternalMediaItem): string {
+  if (item.queueVideoIds && item.queueVideoIds.length > 0) {
+    const [first, ...rest] = item.queueVideoIds;
+    if (rest.length > 0) {
+      return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(first!)}?playlist=${rest.map(encodeURIComponent).join(",")}&autoplay=1`;
+    }
+    return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(first!)}?autoplay=1`;
+  }
+  if (item.isPlaylist) {
+    if (item.startVideoId) {
+      return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(item.startVideoId)}?list=${encodeURIComponent(item.externalId)}&autoplay=1`;
+    }
+    return `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(item.externalId)}&autoplay=1`;
+  }
+  return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(item.externalId)}?autoplay=1`;
 }
 
 /** Extracts a Google Drive file ID from share, view, preview, or open URLs. */

@@ -1,6 +1,11 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { filterTracks, type TrackFilters } from "./filter-tracks";
+import {
+  isR2Path,
+  signR2AudioUrl,
+  stripR2Prefix,
+} from "./r2.server";
 import { PUBLIC_TRACK_COLUMNS, rowToTrack, type PublicTrackRow } from "./track-mapping";
 import type { Track } from "./types";
 
@@ -9,8 +14,9 @@ const PREVIEW_TTL = 60 * 60;
 const DOWNLOAD_TTL = 60 * 2;
 
 function isOwnedStoragePath(trackId: string, path: string): boolean {
-  if (!path || path.includes("..")) return false;
-  const parts = path.split("/");
+  const normalized = stripR2Prefix(path);
+  if (!normalized || normalized.includes("..")) return false;
+  const parts = normalized.split("/");
   // Admin uploads: <trackId>/<file>
   if (parts.length === 2 && parts[0] === trackId) return true;
   // Musician submissions: submissions/<userId>/<trackId>/<file>
@@ -218,8 +224,43 @@ export async function signTrackFile(
   if (!row) return { url: null };
   if (kind === "download" && !row.license_name?.trim()) return { url: null };
 
-  const path = kind === "preview" ? row.preview_audio_path : row.original_audio_path;
+  // Stream from explicit preview clip when present; otherwise stream the single original file directly.
+  const path =
+    kind === "preview"
+      ? (row.preview_audio_path ?? row.original_audio_path)
+      : row.original_audio_path;
   if (!path || !isOwnedStoragePath(row.id, path)) return { url: null };
+
+  const cleanPath = stripR2Prefix(path);
+  const ext = cleanPath.includes(".") ? cleanPath.slice(cleanPath.lastIndexOf(".")) : "";
+
+  if (isR2Path(path)) {
+    const signedUrl = await signR2AudioUrl({
+      key: cleanPath,
+      mode: kind === "preview" ? "stream" : "download",
+      filename: `${row.slug}${ext}`,
+      ttlSeconds: kind === "preview" ? PREVIEW_TTL : DOWNLOAD_TTL,
+    });
+    if (!signedUrl) {
+      throw new Error("R2_SIGNING_SECRET is not configured on the Cloudflare Worker.");
+    }
+
+    // Record play/download count when SUPABASE_SERVICE_ROLE_KEY is available on the Worker.
+    if (hasServiceRoleKey()) {
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { error: countError } = await supabaseAdmin.rpc("record_track_event", {
+          _track_id: id,
+          _kind: kind === "preview" ? "play" : "download",
+        });
+        if (countError) console.error("[tracks] could not record event", countError);
+      } catch (countErr) {
+        console.error("[tracks] event RPC error", countErr);
+      }
+    }
+
+    return { url: signedUrl };
+  }
 
   const signer = await resolveSigningClient(callerToken);
   if (!signer) {
@@ -228,13 +269,14 @@ export async function signTrackFile(
     );
   }
 
-  const ext = path.includes(".") ? path.slice(path.lastIndexOf(".")) : "";
+  const supabaseBucket =
+    kind === "preview" && row.preview_audio_path ? "track-previews" : "track-downloads";
   const { data, error: signError } =
     kind === "preview"
-      ? await signer.client.storage.from("track-previews").createSignedUrl(path, PREVIEW_TTL)
+      ? await signer.client.storage.from(supabaseBucket).createSignedUrl(cleanPath, PREVIEW_TTL)
       : await signer.client.storage
           .from("track-downloads")
-          .createSignedUrl(path, DOWNLOAD_TTL, { download: `${row.slug}${ext}` });
+          .createSignedUrl(cleanPath, DOWNLOAD_TTL, { download: `${row.slug}${ext}` });
 
   if (signError || !data?.signedUrl) {
     console.error("[tracks] could not sign file", signError);

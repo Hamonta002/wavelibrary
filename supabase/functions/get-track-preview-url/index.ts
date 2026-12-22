@@ -38,10 +38,11 @@ Deno.serve(async (req) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  // 1-4. Verify track exists, is published & rights-confirmed, and read preview path.
+  // 1-4. Verify track exists, is published & rights-confirmed, and read audio path.
+  // Falls back to original_audio_path so tracks only need one stored audio file.
   const { data: track, error: lookupError } = await supabase
     .from("tracks")
-    .select("id,status,rights_confirmed,preview_audio_path")
+    .select("id,status,rights_confirmed,preview_audio_path,original_audio_path")
     .eq("id", rawId)
     .maybeSingle();
 
@@ -55,17 +56,23 @@ Deno.serve(async (req) => {
   if (track.status !== "published" || track.rights_confirmed !== true) {
     return jsonResponse({ error: "This track is not available for public streaming." }, 403);
   }
-  if (
-    !track.preview_audio_path ||
-    !isOwnedStoragePath(track.id, track.preview_audio_path)
-  ) {
+
+  const audioPath = track.preview_audio_path ?? track.original_audio_path;
+  if (!audioPath || !isOwnedStoragePath(track.id, audioPath)) {
     return jsonResponse({ error: "Preview audio is not available for this track." }, 404);
   }
+  if (audioPath.startsWith("r2:")) {
+    return jsonResponse(
+      { code: "USE_WORKER_R2", error: "Stream served via Cloudflare Worker R2." },
+      404
+    );
+  }
 
-  // 5. Generate short-lived signed URL for the private preview bucket.
+  const bucket = track.preview_audio_path ? "track-previews" : "track-downloads";
+  // 5. Generate short-lived signed URL for the private audio bucket.
   const { data: signed, error: signError } = await supabase.storage
-    .from("track-previews")
-    .createSignedUrl(track.preview_audio_path, PREVIEW_TTL_SECONDS);
+    .from(bucket)
+    .createSignedUrl(audioPath, PREVIEW_TTL_SECONDS);
 
   if (signError || !signed?.signedUrl) {
     console.error("[get-track-preview-url] Signing failed:", signError);

@@ -16,6 +16,7 @@ import { BASE_GENRES, BASE_MOODS } from "@/lib/admin-schema";
 import {
   fileExtension,
   formatFileSize,
+  uploadAudioFileWithProgress,
   uploadTrackFileWithProgress,
   validateUpload,
 } from "@/lib/admin-upload";
@@ -105,7 +106,6 @@ export function MusicianBulkUploader({
   const [commercialAllowed, setCommercialAllowed] = useState(true);
   const [attributionRequired, setAttributionRequired] = useState(false);
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
-  const [reuseMp3AsPreview, setReuseMp3AsPreview] = useState(true);
 
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [isDragging, setIsDragging] = useState(false);
@@ -231,19 +231,10 @@ export function MusicianBulkUploader({
             bucket: "track-downloads",
             file: item.file,
             mime: item.mime,
-            label: "original audio",
+            label: "audio",
             key: "original_audio_path",
           },
         ];
-        if (reuseMp3AsPreview && item.mime === "audio/mpeg") {
-          steps.push({
-            bucket: "track-previews",
-            file: item.file,
-            mime: item.mime,
-            label: "preview copy",
-            key: "preview_audio_path",
-          });
-        }
         if (item.coverFile) {
           const coverMime = validateUpload(item.coverFile, "cover");
           steps.push({
@@ -264,22 +255,33 @@ export function MusicianBulkUploader({
         };
         for (const step of steps) {
           const path = `${prefix}/${crypto.randomUUID()}.${fileExtension(step.mime)}`;
-          await uploadTrackFileWithProgress({
-            bucket: step.bucket,
-            path,
-            file: step.file,
-            contentType: step.mime,
-            label: step.label,
-            onProgress: (pct) => {
-              const overall = Math.min(
-                99,
-                Math.round(((doneBytes + (pct / 100) * step.file.size) / totalBytes) * 100)
-              );
-              updateItem(item.id, { progress: overall, message: `Uploading ${step.label}…` });
-            },
-          });
+          const onProgress = (pct: number) => {
+            const overall = Math.min(
+              99,
+              Math.round(((doneBytes + (pct / 100) * step.file.size) / totalBytes) * 100)
+            );
+            updateItem(item.id, { progress: overall, message: `Uploading ${step.label}…` });
+          };
+          const savedPath =
+            step.key === "cover_image_path"
+              ? await uploadTrackFileWithProgress({
+                  bucket: step.bucket,
+                  path,
+                  file: step.file,
+                  contentType: step.mime,
+                  label: step.label,
+                  onProgress,
+                })
+              : await uploadAudioFileWithProgress({
+                  key: path,
+                  file: step.file,
+                  contentType: step.mime,
+                  label: step.label,
+                  fallbackBucket: step.bucket,
+                  onProgress,
+                });
           doneBytes += step.file.size;
-          paths[step.key] = path;
+          paths[step.key] = savedPath;
         }
 
         updateItem(item.id, { status: "saving", progress: 99, message: "Saving submission…" });
@@ -415,7 +417,6 @@ export function MusicianBulkUploader({
           </div>
 
           <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2.5 text-xs">
-            <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={reuseMp3AsPreview} disabled={isRunning} onChange={(e) => setReuseMp3AsPreview(e.target.checked)} className="size-4 accent-primary" />Use each MP3 for streaming preview too</label>
             <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={commercialAllowed} disabled={isRunning} onChange={(e) => setCommercialAllowed(e.target.checked)} className="size-4 accent-primary" />Commercial use allowed</label>
             <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={attributionRequired} disabled={isRunning} onChange={(e) => setAttributionRequired(e.target.checked)} className="size-4 accent-primary" />Attribution required</label>
             <label className="flex cursor-pointer items-center gap-2 font-medium text-foreground"><input type="checkbox" checked={rightsConfirmed} disabled={isRunning} onChange={(e) => setRightsConfirmed(e.target.checked)} className="size-4 accent-primary" />Confirm distribution rights for all tracks</label>

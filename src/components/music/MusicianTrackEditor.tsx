@@ -15,6 +15,7 @@ import { BASE_GENRES, BASE_MOODS } from "@/lib/admin-schema";
 import {
   fileExtension,
   formatFileSize,
+  uploadAudioFileWithProgress,
   uploadTrackFileWithProgress,
   validateUpload,
   type UploadKind,
@@ -147,7 +148,6 @@ export function MusicianTrackEditor({
   const [localPreviewAudioUrl, setLocalPreviewAudioUrl] = useState<string | null>(null);
   const [localOriginalAudioUrl, setLocalOriginalAudioUrl] = useState<string | null>(null);
   const [originalFileObj, setOriginalFileObj] = useState<File | null>(null);
-  const [reuseOriginalAsPreview, setReuseOriginalAsPreview] = useState(true);
 
   const [busy, setBusy] = useState(false);
   const [activeAction, setActiveAction] = useState<"draft" | "submitted" | null>(null);
@@ -295,15 +295,7 @@ export function MusicianTrackEditor({
         }
       }
 
-      const hasExplicitPreview = pendingUploads.some((u) => u.def.field === "preview");
-      const originalUpload = pendingUploads.find((u) => u.def.field === "original");
-      if (reuseOriginalAsPreview && !hasExplicitPreview && originalUpload?.mime === "audio/mpeg") {
-        pendingUploads.push({
-          def: uploadDefs[1]!,
-          file: originalUpload.file,
-          mime: originalUpload.mime,
-        });
-      }
+      // Store one audio file per track (no duplicate preview upload).
 
       if (targetStatus === "submitted") {
         const willHaveOriginal = Boolean(
@@ -331,21 +323,32 @@ export function MusicianTrackEditor({
         for (const item of pendingUploads) {
           setUploadStatus(`Uploading ${item.def.label}…`);
           const path = `submissions/${userId}/${id}/${crypto.randomUUID()}.${fileExtension(item.mime)}`;
-          await uploadTrackFileWithProgress({
-            bucket: item.def.bucket,
-            path,
-            file: item.file,
-            contentType: item.mime,
-            label: item.def.label,
-            onProgress: (pct) => {
-              setFileProgress((prev) => ({ ...prev, [item.def.field]: pct }));
-              setOverallProgress(
-                Math.min(99, Math.round(((uploadedBytes + (pct / 100) * item.file.size) / totalBytes) * 100))
-              );
-            },
-          });
+          const onProgress = (pct: number) => {
+            setFileProgress((prev) => ({ ...prev, [item.def.field]: pct }));
+            setOverallProgress(
+              Math.min(99, Math.round(((uploadedBytes + (pct / 100) * item.file.size) / totalBytes) * 100))
+            );
+          };
+          const savedPath =
+            item.def.field === "cover"
+              ? await uploadTrackFileWithProgress({
+                  bucket: item.def.bucket,
+                  path,
+                  file: item.file,
+                  contentType: item.mime,
+                  label: item.def.label,
+                  onProgress,
+                })
+              : await uploadAudioFileWithProgress({
+                  key: path,
+                  file: item.file,
+                  contentType: item.mime,
+                  label: item.def.label,
+                  fallbackBucket: item.def.bucket,
+                  onProgress,
+                });
           uploadedBytes += item.file.size;
-          nextPaths[item.def.key] = path;
+          nextPaths[item.def.key] = savedPath;
           setPaths({ ...nextPaths });
           clearFileSelection(item.def.field);
         }
@@ -405,15 +408,8 @@ export function MusicianTrackEditor({
     }
   }
 
-  const originalSelectedIsMp3 = Boolean(
-    originalFileObj &&
-      (originalFileObj.type.toLowerCase().includes("mpeg") ||
-        originalFileObj.type.toLowerCase().includes("mp3") ||
-        originalFileObj.name.toLowerCase().endsWith(".mp3"))
-  );
-  const willReuseMp3 = reuseOriginalAsPreview && !selectedFiles.preview && originalSelectedIsMp3;
   const hasCover = Boolean(paths.cover_image_path || selectedFiles.cover);
-  const hasPreview = Boolean(paths.preview_audio_path || selectedFiles.preview || willReuseMp3);
+  const hasPreview = Boolean(paths.preview_audio_path || selectedFiles.preview);
   const hasOriginal = Boolean(paths.original_audio_path || selectedFiles.original);
   const hasLicense = Boolean(licenseName.trim() && licenseSummary.trim());
   const hasDuration = durationSeconds > 0;
@@ -668,8 +664,8 @@ export function MusicianTrackEditor({
               <div className="rounded-xl border border-dashed border-border bg-background/50 p-4">
                 <Field
                   name="preview"
-                  label="Preview audio file (MP3, optional)"
-                  hint="Optional. MP3 only · Max 50 MB. Leave blank if reusing your Original MP3 below."
+                  label="Custom preview clip (MP3, optional)"
+                  hint="Optional. Only upload if you want a separate shorter clip — otherwise your Original audio file streams directly."
                 >
                   <input
                     id="preview"
@@ -731,23 +727,10 @@ export function MusicianTrackEditor({
                 {localOriginalAudioUrl && (
                   <audio controls preload="metadata" src={localOriginalAudioUrl} className="mt-3 h-9 w-full" />
                 )}
-                {originalSelectedIsMp3 && !selectedFiles.preview && (
-                  <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-xl border border-primary/25 bg-primary/5 p-3 text-xs">
-                    <input
-                      type="checkbox"
-                      checked={reuseOriginalAsPreview}
-                      onChange={(e) => setReuseOriginalAsPreview(e.target.checked)}
-                      className="mt-0.5 size-4 rounded accent-primary"
-                    />
-                    <span>
-                      <strong className="font-medium text-foreground">
-                        Use this MP3 for streaming preview too
-                      </strong>
-                      <span className="mt-0.5 block text-[11px] text-muted-foreground">
-                        Uploads the same MP3 for both preview playback and download.
-                      </span>
-                    </span>
-                  </label>
+                {!selectedFiles.preview && !paths.preview_audio_path && (
+                  <p className="mt-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-[11px] text-emerald-200/90">
+                    One file stored per track — no duplicate preview copy is uploaded.
+                  </p>
                 )}
                 {originalFileObj && (
                   <PreviewClipTool sourceFile={originalFileObj} title={title} />
@@ -928,11 +911,11 @@ export function MusicianTrackEditor({
               <ul className="space-y-2">
                 <ChecklistItem ok={hasCover} label="Cover image (optional)" />
                 <ChecklistItem
-                  ok={hasPreview}
+                  ok={hasPreview || hasOriginal}
                   label={
-                    willReuseMp3
-                      ? "Preview audio (reusing Original MP3)"
-                      : "Preview audio (MP3, optional)"
+                    hasPreview
+                      ? "Custom preview clip attached"
+                      : "Streaming uses Original audio (no duplicate)"
                   }
                 />
                 <ChecklistItem ok={hasOriginal} label="Original audio (MP3 or WAV)" />

@@ -73,7 +73,7 @@ export function rowToTrack(row: PublicTrackRow, coverUrl?: string): Track {
           : "original",
     ...(row.ai_generator ? { aiGenerator: row.ai_generator } : {}),
     coverUrl: coverUrl ?? fallbackCover(categorySlug),
-    hasPreview: Boolean(row.preview_audio_path),
+    hasPreview: Boolean(row.preview_audio_path || row.original_audio_path),
     hasDownload: Boolean(row.original_audio_path),
     featured: row.featured,
     license: row.license_name,

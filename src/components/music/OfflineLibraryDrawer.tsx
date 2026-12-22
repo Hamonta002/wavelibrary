@@ -3,6 +3,7 @@ import {
   ExternalLink,
   FolderPlus,
   HardDrive,
+  ListMusic,
   Loader2,
   Pause,
   Play,
@@ -14,6 +15,7 @@ import {
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { formatFileSize } from "@/lib/admin-upload";
 import { formatDuration } from "@/lib/format";
+import { youtubeEmbedUrl } from "@/lib/offline-storage";
 import { cn } from "@/lib/utils";
 import { useOffline } from "./offline-context";
 import { usePlayer } from "./player-context";
@@ -67,6 +69,7 @@ export function OfflineLibraryDrawer() {
   const totalOfflineBytes = savedTracks.reduce((sum, item) => sum + item.sizeBytes, 0);
   const gdriveItems = externalItems.filter((item) => item.kind === "gdrive");
   const youtubeItems = externalItems.filter((item) => item.kind === "youtube");
+  const youtubeSingleVideos = youtubeItems.filter((item) => !item.isPlaylist);
 
   async function onImportLocal(e: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.currentTarget.files ?? []);
@@ -460,15 +463,23 @@ export function OfflineLibraryDrawer() {
             <div className="space-y-4">
               {activeYouTube && (
                 <div className="overflow-hidden rounded-2xl border border-border bg-card">
-                  <div className="flex items-center justify-between border-b border-border px-3 py-2 text-xs">
-                    <span className="truncate font-medium text-foreground">
-                      {activeYouTube.title}
-                    </span>
+                  <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2 text-xs">
+                    <div className="flex min-w-0 items-center gap-2">
+                      {(activeYouTube.isPlaylist || activeYouTube.queueVideoIds) && (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-medium text-primary">
+                          <ListMusic className="size-3" aria-hidden="true" />
+                          Playlist
+                        </span>
+                      )}
+                      <span className="truncate font-medium text-foreground">
+                        {activeYouTube.title}
+                      </span>
+                    </div>
                     <button
                       type="button"
                       onClick={() => setActiveYouTube(null)}
                       aria-label="Close YouTube player"
-                      className="text-muted-foreground hover:text-foreground"
+                      className="shrink-0 text-muted-foreground hover:text-foreground"
                     >
                       <X className="size-3.5" aria-hidden="true" />
                     </button>
@@ -476,7 +487,7 @@ export function OfflineLibraryDrawer() {
                   <div className="aspect-video w-full bg-black">
                     <iframe
                       title={activeYouTube.title}
-                      src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(activeYouTube.externalId)}?autoplay=1`}
+                      src={youtubeEmbedUrl(activeYouTube)}
                       allow="autoplay; encrypted-media; picture-in-picture"
                       allowFullScreen
                       className="size-full border-0"
@@ -490,29 +501,31 @@ export function OfflineLibraryDrawer() {
                 className="space-y-3 rounded-2xl border border-border bg-card p-4"
               >
                 <div className="flex items-center gap-2 text-xs font-medium text-foreground">
-                  <Youtube className="size-4 text-primary" aria-hidden="true" />
-                  Save YouTube link (online only)
+                  <ListMusic className="size-4 text-primary" aria-hidden="true" />
+                  Link YouTube video or playlist (online only)
                 </div>
                 <p className="text-[11px] leading-relaxed text-muted-foreground">
-                  YouTube plays through its official embedded player while online. Per YouTube's
-                  Terms of Service, YouTube audio cannot be extracted or saved offline inside the
-                  browser.
+                  Paste any YouTube or YouTube Music playlist link (<code className="font-mono">?list=...</code>)
+                  or single video link. Playlists play through YouTube's official embedded player
+                  with built-in next/previous controls. Per YouTube's Terms of Service, audio
+                  cannot be extracted offline.
                 </p>
                 <input
-                  type="url"
+                  type="text"
+                  inputMode="url"
                   required
                   value={ytUrl}
                   onChange={(e) => setYtUrl(e.target.value)}
-                  placeholder="https://www.youtube.com/watch?v=..."
-                  aria-label="YouTube video URL"
+                  placeholder="https://www.youtube.com/playlist?list=... or watch?v=..."
+                  aria-label="YouTube video or playlist URL"
                   className={inputCls}
                 />
                 <input
                   type="text"
                   value={ytTitle}
                   onChange={(e) => setYtTitle(e.target.value)}
-                  placeholder="Title (optional)"
-                  aria-label="YouTube track title"
+                  placeholder="Title or playlist name (optional)"
+                  aria-label="YouTube track or playlist title"
                   className={inputCls}
                 />
                 <button
@@ -523,46 +536,87 @@ export function OfflineLibraryDrawer() {
                 </button>
               </form>
 
+              {youtubeSingleVideos.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    playYouTube({
+                      id: "yt-queue-all",
+                      kind: "youtube",
+                      title: `Saved YouTube queue (${youtubeSingleVideos.length} songs)`,
+                      artist: "YouTube Queue (online only)",
+                      sourceUrl: youtubeSingleVideos[0]!.sourceUrl,
+                      externalId: youtubeSingleVideos[0]!.externalId,
+                      queueVideoIds: youtubeSingleVideos.map((v) => v.externalId),
+                      addedAt: new Date().toISOString(),
+                    })
+                  }
+                  className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-4 text-xs font-medium text-primary transition-colors hover:bg-primary/20"
+                >
+                  <ListMusic className="size-3.5" aria-hidden="true" />
+                  Play all saved videos as playlist ({youtubeSingleVideos.length})
+                </button>
+              )}
+
               {youtubeItems.length === 0 ? (
                 <p className="py-8 text-center text-xs text-muted-foreground">
-                  No YouTube links saved yet.
+                  No YouTube videos or playlists linked yet.
                 </p>
               ) : (
                 <ul className="space-y-2">
-                  {youtubeItems.map((item) => (
-                    <li
-                      key={item.id}
-                      className="flex items-center gap-3 rounded-xl border border-border bg-card p-3"
-                    >
-                      <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
-                        <Youtube className="size-4" aria-hidden="true" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-foreground">
-                          {item.title}
-                        </p>
-                        <p className="truncate text-[11px] text-muted-foreground">
-                          Online only · YouTube embed
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => playYouTube(item)}
-                        aria-label={`Play ${item.title}`}
-                        className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-primary-foreground"
+                  {youtubeItems.map((item) => {
+                    const isActive = activeYouTube?.id === item.id;
+                    return (
+                      <li
+                        key={item.id}
+                        className={cn(
+                          "flex items-center gap-3 rounded-xl border bg-card p-3 transition-colors",
+                          isActive ? "border-primary/40 bg-primary/5" : "border-border"
+                        )}
                       >
-                        <Play className="size-3.5 translate-x-px" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void removeExternal(item.id)}
-                        aria-label={`Remove ${item.title}`}
-                        className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
-                      >
-                        <Trash2 className="size-3.5" aria-hidden="true" />
-                      </button>
-                    </li>
-                  ))}
+                        <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
+                          {item.isPlaylist ? (
+                            <ListMusic className="size-4" aria-hidden="true" />
+                          ) : (
+                            <Youtube className="size-4" aria-hidden="true" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-foreground">
+                            {item.title}
+                          </p>
+                          <p className="truncate text-[11px] text-muted-foreground">
+                            {item.isPlaylist ? "Playlist · Online only" : "Video · Online only"}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => playYouTube(item)}
+                          aria-label={`Play ${item.title}`}
+                          className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-primary-foreground transition-transform hover:scale-105"
+                        >
+                          <Play className="size-3.5 translate-x-px" aria-hidden="true" />
+                        </button>
+                        <a
+                          href={item.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Open ${item.title} on YouTube`}
+                          className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+                        >
+                          <ExternalLink className="size-3.5" aria-hidden="true" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => void removeExternal(item.id)}
+                          aria-label={`Remove ${item.title}`}
+                          className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
+                        >
+                          <Trash2 className="size-3.5" aria-hidden="true" />
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>

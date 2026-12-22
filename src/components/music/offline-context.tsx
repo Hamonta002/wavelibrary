@@ -16,6 +16,7 @@ import {
   listExternalItems,
   listOfflineTrackMeta,
   parseGoogleDriveFileId,
+  parseYouTubePlaylistId,
   parseYouTubeVideoId,
   removeExternalItem,
   removeOfflineTrack,
@@ -398,26 +399,42 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   const addYouTubeLink = useCallback(
     async (rawUrl: string, rawTitle: string) => {
       clearMessages();
+      const playlistId = parseYouTubePlaylistId(rawUrl);
       const videoId = parseYouTubeVideoId(rawUrl);
-      if (!videoId) {
+      if (!playlistId && !videoId) {
         setLastError(
-          "Paste a valid YouTube link (youtube.com/watch?v=..., youtu.be/..., or music.youtube.com)."
+          "Paste a valid YouTube video or playlist link (youtube.com/playlist?list=..., youtube.com/watch?v=..., youtu.be/..., or music.youtube.com)."
         );
         return;
       }
-      const item: ExternalMediaItem = {
-        id: `yt-${videoId}`,
-        kind: "youtube",
-        title: rawTitle.trim() || "YouTube Video",
-        artist: "YouTube (online only)",
-        sourceUrl: `https://www.youtube.com/watch?v=${videoId}`,
-        externalId: videoId,
-        addedAt: new Date().toISOString(),
-      };
+
+      const item: ExternalMediaItem = playlistId
+        ? {
+            id: `ytpl-${playlistId}`,
+            kind: "youtube",
+            title: rawTitle.trim() || "YouTube Playlist",
+            artist: "YouTube Playlist (online only)",
+            sourceUrl: `https://www.youtube.com/playlist?list=${encodeURIComponent(playlistId)}`,
+            externalId: playlistId,
+            isPlaylist: true,
+            ...(videoId ? { startVideoId: videoId } : {}),
+            addedAt: new Date().toISOString(),
+          }
+        : {
+            id: `yt-${videoId!}`,
+            kind: "youtube",
+            title: rawTitle.trim() || "YouTube Video",
+            artist: "YouTube (online only)",
+            sourceUrl: `https://www.youtube.com/watch?v=${encodeURIComponent(videoId!)}`,
+            externalId: videoId!,
+            addedAt: new Date().toISOString(),
+          };
       await saveExternalItem(item);
       await refresh();
       setLastNotice(
-        `Saved “${item.title}”. YouTube streams online only via YouTube's official player (YouTube does not permit offline audio extraction).`
+        item.isPlaylist
+          ? `Linked playlist “${item.title}”. Press Play to stream the full playlist in YouTube's official player.`
+          : `Saved “${item.title}”. YouTube streams online only via YouTube's official player (YouTube does not permit offline audio extraction).`
       );
     },
     [clearMessages, refresh]
@@ -460,11 +477,11 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   const playGoogleDrive = useCallback(
     (item: ExternalMediaItem) => {
       setActiveYouTube(null);
-      const streamTrack: Track = {
-        id: item.id,
-        slug: item.id,
-        title: item.title,
-        artist: item.artist,
+      const toDriveTrack = (entry: ExternalMediaItem): Track => ({
+        id: entry.id,
+        slug: entry.id,
+        title: entry.title,
+        artist: entry.artist,
         genre: "Google Drive",
         categorySlug: "electronic",
         description: "User-supplied Google Drive audio link.",
@@ -476,15 +493,19 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
         plays: 0,
         source: "licensed",
         coverUrl: CATEGORY_COVERS.electronic,
-        audioUrl: googleDriveAudioUrl(item.externalId),
+        audioUrl: googleDriveAudioUrl(entry.externalId),
         hasPreview: true,
         hasDownload: false,
         license: "User-supplied Google Drive file",
-        addedAt: item.addedAt.slice(0, 10),
-      };
-      play(streamTrack);
+        addedAt: entry.addedAt.slice(0, 10),
+      });
+      const driveQueue = externalItems
+        .filter((e) => e.kind === "gdrive")
+        .map(toDriveTrack);
+      const currentDrive = driveQueue.find((t) => t.id === item.id) ?? toDriveTrack(item);
+      play(currentDrive, driveQueue.length > 0 ? driveQueue : [currentDrive]);
     },
-    [play]
+    [externalItems, play]
   );
 
   const playYouTube = useCallback(
