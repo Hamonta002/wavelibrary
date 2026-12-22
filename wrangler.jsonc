@@ -7,5 +7,11 @@
     "vars": {
         "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_Mm4aPoE8_nuEN0-h3O9ocg_2FSLRXh0",
         "SUPABASE_URL": "https://vzwvrdvqridkbaeqtnwo.supabase.co"
+    },
+    "observability": {
+        "enabled": true,
+        "traces": {
+            "enabled": true
+        }
     }
 }
